@@ -22,4 +22,7 @@ export class UserProfileDto implements UserProfile {
 
   @ApiProperty({ type: String, nullable: true })
   neighborhood!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  avatarUrl!: string | null;
 }

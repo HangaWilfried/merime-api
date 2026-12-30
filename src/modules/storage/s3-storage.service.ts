@@ -117,6 +117,18 @@ export class S3StorageService implements ObjectStorage {
     };
   }
 
+  async createPresignedDownload(
+    key: string,
+    expiresInSeconds = DEFAULT_PRESIGN_EXPIRES_IN_SECONDS,
+  ): Promise<string> {
+    const { client, bucket } = this.getClientAndBucket();
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+    });
+    return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
+  }
+
   async inspectObject(key: string): Promise<InspectedObject> {
     const { client, bucket } = this.getClientAndBucket();
 

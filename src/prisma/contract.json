@@ -754,6 +754,13 @@
           },
           "User": {
             "fields": {
+              "avatarStorageKey": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "city": {
                 "nullable": true,
                 "type": {
@@ -883,6 +890,9 @@
             },
             "storage": {
               "fields": {
+                "avatarStorageKey": {
+                  "column": "avatarStorageKey"
+                },
                 "city": {
                   "column": "city"
                 },
@@ -1646,6 +1656,11 @@
             },
             "users": {
               "columns": {
+                "avatarStorageKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "city": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -1808,7 +1823,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "3c2d87ad78195e3e246336ac6bfe2b61300448751a47bd1c81a7c25fcdb239a2"
+    "storageHash": "909af2b3553070d4864ef70b043e9977067119db04092dc182682810ec0f0109"
   },
   "execution": {
     "executionHash": "a13a365ba025dcd5a5615f104a2086b479416d25fccd688c7161d047773d2c9e",

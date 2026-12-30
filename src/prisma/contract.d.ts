@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'3c2d87ad78195e3e246336ac6bfe2b61300448751a47bd1c81a7c25fcdb239a2'>;
+  StorageHashBase<'909af2b3553070d4864ef70b043e9977067119db04092dc182682810ec0f0109'>;
 export type ExecutionHash =
   ExecutionHashBase<'a13a365ba025dcd5a5615f104a2086b479416d25fccd688c7161d047773d2c9e'>;
 export type ProfileHash =
@@ -511,6 +511,7 @@ export namespace Models {
     readonly [RelationKeys]?: 'pharmacy';
   };
   export type public_User = {
+    avatarStorageKey: FieldOutputTypes['public']['User']['avatarStorageKey'];
     city: FieldOutputTypes['public']['User']['city'];
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
     email: FieldOutputTypes['public']['User']['email'];
@@ -1060,6 +1061,12 @@ type ContractBase = Omit<
             };
             readonly users: {
               columns: {
+                readonly avatarStorageKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly city: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1682,6 +1689,10 @@ type ContractBase = Omit<
           };
           readonly User: {
             readonly fields: {
+              readonly avatarStorageKey: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly city: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1774,6 +1785,7 @@ type ContractBase = Omit<
               readonly table: 'users';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly avatarStorageKey: { readonly column: 'avatarStorageKey' };
                 readonly city: { readonly column: 'city' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly email: { readonly column: 'email' };

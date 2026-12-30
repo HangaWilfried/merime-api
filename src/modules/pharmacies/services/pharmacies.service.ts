@@ -7,7 +7,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { basename } from 'node:path';
+import {
+  matchesMagicBytes,
+  normalizeFileName,
+} from '../../storage/file-validation.js';
 import {
   OBJECT_STORAGE,
   type ObjectStorage,
@@ -46,60 +49,6 @@ function isOnpcUniqueViolation(error: unknown): boolean {
     'constraint' in error &&
     error.constraint === 'pharmacies_onpcNumber_key'
   );
-}
-
-function normalizeFileName(rawFileName: string): string {
-  const base = basename(rawFileName.trim()).replace(/[^a-zA-Z0-9._-]/g, '_');
-  return base.length > 0 ? base : 'document';
-}
-
-function matchesMagicBytes(
-  mimeType: string,
-  bytes: Uint8Array | null,
-): boolean {
-  if (!bytes || bytes.length < 4) {
-    return false;
-  }
-
-  switch (mimeType) {
-    case 'application/pdf':
-      return (
-        bytes.length >= 5 &&
-        bytes[0] === 0x25 &&
-        bytes[1] === 0x50 &&
-        bytes[2] === 0x44 &&
-        bytes[3] === 0x46 &&
-        bytes[4] === 0x2d
-      );
-    case 'image/jpeg':
-      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-    case 'image/png':
-      return (
-        bytes.length >= 8 &&
-        bytes[0] === 0x89 &&
-        bytes[1] === 0x50 &&
-        bytes[2] === 0x4e &&
-        bytes[3] === 0x47 &&
-        bytes[4] === 0x0d &&
-        bytes[5] === 0x0a &&
-        bytes[6] === 0x1a &&
-        bytes[7] === 0x0a
-      );
-    case 'image/webp':
-      return (
-        bytes.length >= 12 &&
-        bytes[0] === 0x52 &&
-        bytes[1] === 0x49 &&
-        bytes[2] === 0x46 &&
-        bytes[3] === 0x46 &&
-        bytes[8] === 0x57 &&
-        bytes[9] === 0x45 &&
-        bytes[10] === 0x42 &&
-        bytes[11] === 0x50
-      );
-    default:
-      return false;
-  }
 }
 
 @Injectable()

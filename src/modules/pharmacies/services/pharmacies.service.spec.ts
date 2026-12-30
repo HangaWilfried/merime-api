@@ -126,6 +126,7 @@ describe('PharmaciesService', () => {
         expiresAt: new Date('2026-12-30T18:15:00.000Z'),
         requiredHeaders: { 'Content-Type': input.mimeType },
       })),
+      createPresignedDownload: vi.fn(async (key) => `https://s3.example.com/${key}?get=1`),
       inspectObject: vi.fn(async (key) => {
         if (key.endsWith('auth.pdf')) {
           return {

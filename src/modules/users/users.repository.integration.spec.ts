@@ -8,9 +8,15 @@ import { App } from 'supertest/types.js';
 import { AppModule } from '../../app.module.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { SESSION_COOKIE } from '../auth/auth.service.js';
+import {
+  OBJECT_STORAGE,
+  type ObjectStorage,
+} from '../storage/storage.types.js';
 
 const databaseDescribe =
   process.env.RUN_DATABASE_TESTS === 'true' ? describe : describe.skip;
+
+const JPEG_MAGIC = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
 
 databaseDescribe('My profile with PostgreSQL', () => {
   let prisma: PrismaService | undefined;
@@ -48,9 +54,29 @@ databaseDescribe('My profile with PostgreSQL', () => {
     });
     cookie = `${SESSION_COOKIE}=${token}`;
 
+    const stubObjectStorage: ObjectStorage = {
+      createPresignedUpload: async (input) => ({
+        uploadUrl: `https://s3.example.test/${input.key}`,
+        storageKey: input.key,
+        expiresAt: new Date(Date.now() + 900_000),
+        requiredHeaders: { 'Content-Type': input.mimeType },
+      }),
+      createPresignedDownload: async (key) =>
+        `https://s3.example.test/${key}?get=1`,
+      inspectObject: async () => ({
+        exists: true,
+        sizeBytes: 512_000,
+        contentType: 'image/jpeg',
+        headerBytes: JPEG_MAGIC,
+      }),
+    };
+
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(OBJECT_STORAGE)
+      .useValue(stubObjectStorage)
+      .compile();
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
@@ -100,6 +126,7 @@ databaseDescribe('My profile with PostgreSQL', () => {
       });
 
     const updatedPhone = `+237${randomInt(100_000_000, 999_999_999)}`;
+    const avatarKey = `users/avatars/${userId}/avatar.jpg`;
     await request(app.getHttpServer())
       .patch('/api/v1/users/me')
       .set('Cookie', cookie)
@@ -109,6 +136,7 @@ databaseDescribe('My profile with PostgreSQL', () => {
         email: 'profile@example.com',
         city: 'Douala',
         neighborhood: 'Akwa',
+        avatarStorageKey: avatarKey,
       })
       .expect(200)
       .expect({
@@ -119,16 +147,18 @@ databaseDescribe('My profile with PostgreSQL', () => {
         email: 'profile@example.com',
         city: 'Douala',
         neighborhood: 'Akwa',
+        avatarUrl: `https://s3.example.test/${avatarKey}?get=1`,
       });
 
     await request(app.getHttpServer())
       .patch('/api/v1/users/me')
       .set('Cookie', cookie)
-      .send({ email: '  ', city: '  ' })
+      .send({ email: '  ', city: '  ', avatarStorageKey: null })
       .expect(200)
       .expect((response) => {
         expect(response.body.email).toBeNull();
         expect(response.body.city).toBeNull();
+        expect(response.body.avatarUrl).toBeNull();
         expect(response.body.phone).toBe(updatedPhone);
       });
 

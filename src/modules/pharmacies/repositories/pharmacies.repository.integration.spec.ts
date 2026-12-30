@@ -59,6 +59,7 @@ databaseDescribe('Pharmacies creation with PostgreSQL', () => {
         expiresAt: new Date(Date.now() + 900_000),
         requiredHeaders: { 'Content-Type': input.mimeType },
       }),
+      createPresignedDownload: async (key) => `https://s3.example.test/${key}?get=1`,
       inspectObject: async (key) => {
         if (key.endsWith('.jpg')) {
           return {
