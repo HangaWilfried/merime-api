@@ -105,6 +105,7 @@ describe('UsersController', () => {
         suspendedCount: 0,
         recentPending: [],
       })),
+      findPendingPharmacies: vi.fn(async () => []),
     };
 
     const moduleRef = await Test.createTestingModule({

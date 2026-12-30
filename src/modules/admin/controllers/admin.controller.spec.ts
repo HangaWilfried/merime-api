@@ -61,6 +61,26 @@ describe('AdminController', () => {
           },
         ],
       })),
+      findPendingPharmacies: vi.fn(async () => [
+        {
+          id: '00000000-0000-4000-8000-000000000011',
+          name: 'Pharmacie Saint-Luc',
+          city: 'Douala',
+          neighborhood: 'Akwa',
+          counterPhone: '+237699421805',
+          status: PharmacyStatusValue.PENDING_VERIFICATION,
+          createdAt: new Date('2026-12-30T20:00:00.000Z'),
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000012',
+          name: 'Pharmacie du Rond-Point',
+          city: 'Douala',
+          neighborhood: 'Deïdo',
+          counterPhone: '+237677153092',
+          status: PharmacyStatusValue.ACTION_REQUIRED,
+          createdAt: new Date('2026-12-30T19:00:00.000Z'),
+        },
+      ]),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -124,6 +144,43 @@ describe('AdminController', () => {
     expect(response.body.recentPendingPharmacies).toHaveLength(1);
     expect(response.body.recentPendingPharmacies[0]?.name).toBe(
       'Pharmacie Saint-Luc',
+    );
+  });
+
+  it('rejects unauthenticated requests to pending pharmacies with 401', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies/pending')
+      .expect(401);
+  });
+
+  it('rejects non-admin users from pending pharmacies with 403', async () => {
+    currentSession.user.platformRole = 'USER';
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies/pending')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(403);
+
+    expect(response.body.code).toBe('ADMIN_ACCESS_REQUIRED');
+  });
+
+  it('returns pending pharmacies list for ADMIN users', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies/pending')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+
+    expect(response.body.total).toBe(2);
+    expect(response.body.items).toHaveLength(2);
+    expect(response.body.items[0]).toMatchObject({
+      id: '00000000-0000-4000-8000-000000000011',
+      name: 'Pharmacie Saint-Luc',
+      neighborhood: 'Akwa',
+      counterPhone: '+237699421805',
+      status: PharmacyStatusValue.PENDING_VERIFICATION,
+    });
+    expect(response.body.items[1]?.status).toBe(
+      PharmacyStatusValue.ACTION_REQUIRED,
     );
   });
 });

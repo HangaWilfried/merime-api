@@ -94,6 +94,7 @@ describe('PharmaciesService', () => {
         suspendedCount: 0,
         recentPending: [],
       })),
+      findPendingPharmacies: vi.fn(async () => []),
       createPharmacy: vi.fn(async (input) => {
         capturedInput = input;
         return {

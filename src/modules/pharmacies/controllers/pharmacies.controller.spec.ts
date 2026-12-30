@@ -147,6 +147,7 @@ describe('PharmaciesController', () => {
         suspendedCount: 0,
         recentPending: [],
       })),
+      findPendingPharmacies: vi.fn(async () => []),
       createPharmacy: createPharmacyMock as PharmaciesRepository['createPharmacy'],
     };
 

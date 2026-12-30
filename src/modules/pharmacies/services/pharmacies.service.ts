@@ -28,6 +28,7 @@ import type {
 import {
   PHARMACIES_REPOSITORY,
   type AdminPharmacyStats,
+  type PendingPharmacySummary,
   type PharmaciesRepository,
   type UserPharmacySummary,
 } from '../repositories/pharmacies.repository.js';
@@ -87,6 +88,10 @@ export class PharmaciesService {
 
   async getAdminPharmacyStats(): Promise<AdminPharmacyStats> {
     return this.pharmaciesRepository.findAdminPharmacyStats();
+  }
+
+  async listPendingPharmacies(): Promise<PendingPharmacySummary[]> {
+    return this.pharmaciesRepository.findPendingPharmacies();
   }
 
   async deleteOnboardingDocument(

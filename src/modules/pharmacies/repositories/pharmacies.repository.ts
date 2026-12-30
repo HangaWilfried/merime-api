@@ -51,6 +51,16 @@ export interface UserPharmacySummary {
   role: PharmacyRoleValue;
 }
 
+export interface PendingPharmacySummary {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  counterPhone: string;
+  status: PharmacyStatusValue;
+  createdAt: Date;
+}
+
 export interface AdminPharmacyStats {
   pendingCount: number;
   activeCount: number;
@@ -69,6 +79,7 @@ export interface PharmaciesRepository {
   createPharmacy(input: CreatePharmacyInput): Promise<CreatedPharmacyRecord>;
   findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]>;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
+  findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
 }
 
 export const PHARMACIES_REPOSITORY = Symbol('PHARMACIES_REPOSITORY');
@@ -220,5 +231,23 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         createdAt: pharmacy.createdAt,
       })),
     };
+  }
+
+  async findPendingPharmacies(): Promise<PendingPharmacySummary[]> {
+    const pharmacies = await this.prisma.db.orm.public.Pharmacy.where((p) =>
+      p.status.in(['PENDING_VERIFICATION', 'ACTION_REQUIRED']),
+    )
+      .orderBy((p) => p.createdAt.desc())
+      .all();
+
+    return pharmacies.map((pharmacy) => ({
+      id: pharmacy.id,
+      name: pharmacy.name,
+      city: pharmacy.city,
+      neighborhood: pharmacy.neighborhood,
+      counterPhone: pharmacy.counterPhone,
+      status: pharmacy.status as PharmacyStatusValue,
+      createdAt: pharmacy.createdAt,
+    }));
   }
 }

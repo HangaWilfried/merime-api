@@ -4,6 +4,7 @@ import type {
   AdminDailyCountDto,
   AdminDashboardDto,
 } from '../dto/admin-dashboard.dto.js';
+import type { AdminPendingPharmaciesResponseDto } from '../dto/admin-pending-pharmacies.dto.js';
 
 function buildEmptySevenDaySeries(): AdminDailyCountDto[] {
   const days: AdminDailyCountDto[] = [];
@@ -42,6 +43,23 @@ export class AdminService {
         createdAt: pharmacy.createdAt.toISOString(),
       })),
       unreadNotificationsCount: 0,
+    };
+  }
+
+  async listPendingPharmacies(): Promise<AdminPendingPharmaciesResponseDto> {
+    const pending = await this.pharmaciesService.listPendingPharmacies();
+
+    return {
+      total: pending.length,
+      items: pending.map((pharmacy) => ({
+        id: pharmacy.id,
+        name: pharmacy.name,
+        city: pharmacy.city,
+        neighborhood: pharmacy.neighborhood,
+        counterPhone: pharmacy.counterPhone,
+        status: pharmacy.status,
+        createdAt: pharmacy.createdAt.toISOString(),
+      })),
     };
   }
 }
