@@ -25,15 +25,14 @@
 
 Les rôles principaux sont:
 
-- `patient`
-- `pharmacy_owner`
-- `pharmacist`
-- `pharmacy_employee`
-- `admin`
+- `ADMIN` est un rôle global réservé à l'administration de la plateforme.
+- `USER` est le compte normal par défaut; être pharmacien n'est pas un rôle global.
+- Les accès aux officines appartiennent à une adhésion utilisateur-officine.
+- Les permissions d'un gérant sont accordées par officine et peuvent varier entre ses officines.
 
-Un utilisateur peut appartenir à plusieurs officines.
+Un utilisateur normal peut appartenir à plusieurs officines. Ne pas représenter un gérant comme un rôle global ni accorder des permissions d'officine à partir d'une déclaration frontend.
 
-Ne pas utiliser uniquement un champ `role` global.
+L'userinfo de session expose le rôle global et, lorsque le modèle d'adhésion sera en place, les officines et permissions accessibles à cet utilisateur.
 
 ## Permissions
 

@@ -25,36 +25,51 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
-## Project setup
+## Démarrage local
+
+Prérequis: Node.js 22.18+ et Docker Compose.
 
 ```bash
-$ npm install
+npm install
+cp .env.example .env
+docker compose up -d postgres
+npm run db:contract
+npm run db:plan -- --name init
+npm run db:migrate
+npm run db:verify
+npm run db:seed
+npm run start:dev
 ```
 
-## Compile and run the project
+Le conteneur PostgreSQL écoute uniquement sur `127.0.0.1:5432` et conserve ses données dans le volume Docker `merime-postgres-data`.
+Les valeurs de connexion de `.env.example` sont réservées au développement local.
+`FRONTEND_ORIGINS` contient les origines CORS autorisées, séparées par des virgules; en production, configure uniquement les origines frontend réellement déployées.
+`npm run db:seed` crée de façon idempotente trois comptes de test locaux et refuse les connexions à une base non locale ou en environnement de production:
+
+| Téléphone | Mot de passe |
+| --- | --- |
+| `+237000000001` | `MerimeDemo2026!` |
+| `+237000000002` | `MerimeTest2026!` |
+| `+237000000003` | `MerimeAdmin2026!` (compte administrateur) |
+
+Ces comptes sont exclusivement destinés au développement et aux tests.
+`FRONTEND_SESSION_REDIRECT_URL` configure la page frontend de préparation de session après connexion. L'API retourne cette URL dans la réponse de login; le navigateur y navigue ensuite, puis cette page récupère l'utilisateur avec `/api/v1/auth/session`.
+
+Après chaque modification de `prisma/schema.prisma`, exécuter `npm run db:contract`, planifier une migration avec `npm run db:plan -- --name <nom>`, puis l'appliquer avec `npm run db:migrate`.
+
+## Compilation et tests
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm run build
+npm test
+npm run test:e2e
 ```
 
-## Run tests
+Le test complet de connexion contre PostgreSQL crée puis supprime un compte temporaire:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run db:seed
+RUN_DATABASE_TESTS=true npm test -- src/modules/auth/auth.repository.integration.spec.ts
 ```
 
 ## Deployment

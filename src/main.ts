@@ -7,8 +7,16 @@ import { AppModule } from './app.module.js';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.use(cookieParser());
+  const configuredOrigins = process.env.FRONTEND_ORIGINS ?? process.env.FRONTEND_ORIGIN;
+  const allowedOrigins = configuredOrigins
+    ?.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (!allowedOrigins?.length) {
+    throw new Error('FRONTEND_ORIGINS doit contenir au moins une origine autorisée.');
+  }
   app.enableCors({
-    origin: process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173',
+    origin: allowedOrigins,
     credentials: true,
   });
   app.useGlobalPipes(

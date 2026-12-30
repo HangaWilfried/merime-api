@@ -2,6 +2,11 @@ generator client {
   provider = "prisma-client-js"
 }
 
+enum PlatformRole {
+  USER
+  ADMIN
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -12,6 +17,7 @@ model User {
   name         String
   phone        String        @unique
   passwordHash String
+  platformRole PlatformRole  @default(USER)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   sessions     AuthSession[]

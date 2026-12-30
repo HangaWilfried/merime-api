@@ -42,7 +42,12 @@ export class AuthService {
     );
 
     return {
-      user: { id: account.id, name: account.name, phone: account.phone },
+      user: {
+        id: account.id,
+        name: account.name,
+        phone: account.phone,
+        platformRole: account.platformRole,
+      },
       token,
       expiresAt,
     };

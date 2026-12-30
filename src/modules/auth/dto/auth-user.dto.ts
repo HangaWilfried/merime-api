@@ -10,4 +10,7 @@ export class AuthUserDto implements AuthenticatedUser {
 
   @ApiProperty({ example: '+237689001234' })
   phone!: string;
+
+  @ApiProperty({ enum: ['USER', 'ADMIN'] })
+  platformRole!: AuthenticatedUser['platformRole'];
 }

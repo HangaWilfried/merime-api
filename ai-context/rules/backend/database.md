@@ -17,12 +17,14 @@ Utiliser:
 
 ## Prisma
 
-- une migration Prisma pour chaque changement de schéma;
-- aucun changement manuel de base en production;
-- nommage explicite des relations;
-- index définis dans le schéma;
-- identifiants UUID;
-- dates UTC.
+- Prisma ORM 8; le contrat source est `prisma/schema.prisma`.
+- Après un changement de schéma, émettre le contrat, planifier une migration, puis appliquer le plan:
+  `npm run db:contract`, `npm run db:plan -- --name <change>`, `npm run db:migrate`.
+- Vérifier l'état avec `npm run db:verify`.
+- Ne pas modifier à la main le contrat généré sous `src/prisma/`.
+- Aucun changement manuel de base en production.
+- Nommage explicite des relations et index définis dans le schéma.
+- Identifiants UUID et dates UTC.
 
 ## Modèles métier principaux
 

@@ -11,6 +11,7 @@ import {
   type AuthSession,
 } from './auth.repository.js';
 import { DatabaseModule } from '../../database/database.module.js';
+import { PrismaService } from '../../database/prisma.service.js';
 import { AuthModule } from './auth.module.js';
 import { SESSION_COOKIE } from './auth.service.js';
 
@@ -21,17 +22,23 @@ describe('AuthController', () => {
     name: string;
     phone: string;
     passwordHash: string;
+    platformRole: 'USER' | 'ADMIN';
   };
   let session: AuthSession | null;
   let tokenHash: string | null;
   let deleteSessionCalls: number;
 
   beforeEach(async () => {
+    vi.stubEnv(
+      'FRONTEND_SESSION_REDIRECT_URL',
+      'http://localhost:5173/session/preparation',
+    );
     account = {
       id: '00000000-0000-4000-8000-000000000001',
       name: 'Patient Merime',
       phone: '+237689001234',
       passwordHash: await argon2.hash('password-valid'),
+      platformRole: 'USER',
     };
     session = null;
     tokenHash = null;
@@ -42,7 +49,12 @@ describe('AuthController', () => {
       createSession: vi.fn(async (userId, newTokenHash, expiresAt) => {
         tokenHash = newTokenHash;
         session = {
-          user: { id: account.id, name: account.name, phone: account.phone },
+          user: {
+            id: account.id,
+            name: account.name,
+            phone: account.phone,
+            platformRole: account.platformRole,
+          },
           expiresAt,
         };
         expect(userId).toBe(account.id);
@@ -61,6 +73,8 @@ describe('AuthController', () => {
     })
       .overrideProvider(AUTH_REPOSITORY)
       .useValue(repository)
+      .overrideProvider(PrismaService)
+      .useValue({ db: {} })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -79,6 +93,7 @@ describe('AuthController', () => {
     if (app) {
       await app.close();
     }
+    vi.unstubAllEnvs();
   });
 
   it('sets an HttpOnly session cookie, returns the account and supports logout', async () => {
@@ -88,6 +103,15 @@ describe('AuthController', () => {
       .expect(200);
     const cookieHeader = loginResponse.headers['set-cookie']?.[0];
 
+    expect(loginResponse.body).toEqual({
+      user: {
+        id: account.id,
+        name: account.name,
+        phone: account.phone,
+        platformRole: account.platformRole,
+      },
+      redirectUrl: 'http://localhost:5173/session/preparation',
+    });
     expect(cookieHeader).toContain('HttpOnly');
     expect(cookieHeader).toContain('SameSite=Strict');
     const token = cookieHeader?.match(new RegExp(`${SESSION_COOKIE}=([^;]+)`))?.[1];
@@ -103,6 +127,7 @@ describe('AuthController', () => {
         id: account.id,
         name: account.name,
         phone: account.phone,
+        platformRole: account.platformRole,
       });
 
     await request(app.getHttpServer())

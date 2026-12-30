@@ -21,6 +21,7 @@ describe('AuthService', () => {
       name: 'Patient Merime',
       phone: '+237689001234',
       passwordHash: await argon2.hash('password-valid'),
+      platformRole: 'USER',
     };
     storedSession = null;
     createdSession = null;
@@ -49,6 +50,7 @@ describe('AuthService', () => {
       id: account.id,
       name: account.name,
       phone: account.phone,
+      platformRole: account.platformRole,
     });
     expect(result.token).toHaveLength(43);
     expect(createdSession?.userId).toBe(account.id);
@@ -68,7 +70,12 @@ describe('AuthService', () => {
 
   it('rejects and revokes an expired session', async () => {
     storedSession = {
-      user: { id: account.id, name: account.name, phone: account.phone },
+      user: {
+        id: account.id,
+        name: account.name,
+        phone: account.phone,
+        platformRole: account.platformRole,
+      },
       expiresAt: new Date(Date.now() - 1),
     };
 

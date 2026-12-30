@@ -1,17 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 
+export type PlatformRole = 'USER' | 'ADMIN';
+
 export interface AuthAccount {
   id: string;
   name: string;
   phone: string;
   passwordHash: string;
+  platformRole: PlatformRole;
 }
 
 export interface AuthenticatedUser {
   id: string;
   name: string;
   phone: string;
+  platformRole: PlatformRole;
 }
 
 export interface AuthSession {
@@ -33,31 +37,41 @@ export class PrismaAuthRepository implements AuthRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAccountByPhone(phone: string): Promise<AuthAccount | null> {
-    return this.prisma.user.findUnique({
-      where: { phone },
-      select: { id: true, name: true, phone: true, passwordHash: true },
-    });
+    const user = await this.prisma.db.orm.public.User.where({ phone }).first();
+    return user
+      ? {
+          id: user.id,
+          name: user.name,
+          phone: user.phone,
+          passwordHash: user.passwordHash,
+          platformRole: user.platformRole,
+        }
+      : null;
   }
 
   async createSession(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
-    await this.prisma.authSession.create({
-      data: { userId, tokenHash, expiresAt },
-    });
+    await this.prisma.db.orm.public.AuthSession.create({ userId, tokenHash, expiresAt });
   }
 
   async findSession(tokenHash: string): Promise<AuthSession | null> {
-    const session = await this.prisma.authSession.findUnique({
-      where: { tokenHash },
-      select: {
-        expiresAt: true,
-        user: { select: { id: true, name: true, phone: true } },
-      },
-    });
+    const session = await this.prisma.db.orm.public.AuthSession.where({ tokenHash })
+      .include('user')
+      .first();
 
-    return session;
+    return session
+      ? {
+          expiresAt: session.expiresAt,
+          user: {
+            id: session.user.id,
+            name: session.user.name,
+            phone: session.user.phone,
+            platformRole: session.user.platformRole,
+          },
+        }
+      : null;
   }
 
   async deleteSession(tokenHash: string): Promise<void> {
-    await this.prisma.authSession.deleteMany({ where: { tokenHash } });
+    await this.prisma.db.orm.public.AuthSession.where({ tokenHash }).deleteAndCount();
   }
 }
