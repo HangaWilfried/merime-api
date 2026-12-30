@@ -88,6 +88,12 @@ describe('PharmaciesService', () => {
     capturedInput = null;
     repository = {
       findPharmaciesByUserId: vi.fn(async () => []),
+      findAdminPharmacyStats: vi.fn(async () => ({
+        pendingCount: 0,
+        activeCount: 0,
+        suspendedCount: 0,
+        recentPending: [],
+      })),
       createPharmacy: vi.fn(async (input) => {
         capturedInput = input;
         return {

@@ -99,6 +99,12 @@ describe('UsersController', () => {
         throw new Error('not used');
       }),
       findPharmaciesByUserId: vi.fn(async () => []),
+      findAdminPharmacyStats: vi.fn(async () => ({
+        pendingCount: 0,
+        activeCount: 0,
+        suspendedCount: 0,
+        recentPending: [],
+      })),
     };
 
     const moduleRef = await Test.createTestingModule({

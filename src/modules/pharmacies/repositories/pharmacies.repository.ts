@@ -51,9 +51,24 @@ export interface UserPharmacySummary {
   role: PharmacyRoleValue;
 }
 
+export interface AdminPharmacyStats {
+  pendingCount: number;
+  activeCount: number;
+  suspendedCount: number;
+  recentPending: Array<{
+    id: string;
+    name: string;
+    city: string;
+    neighborhood: string;
+    status: PharmacyStatusValue;
+    createdAt: Date;
+  }>;
+}
+
 export interface PharmaciesRepository {
   createPharmacy(input: CreatePharmacyInput): Promise<CreatedPharmacyRecord>;
   findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]>;
+  findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
 }
 
 export const PHARMACIES_REPOSITORY = Symbol('PHARMACIES_REPOSITORY');
@@ -170,5 +185,40 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       status: membership.pharmacy.status as PharmacyStatusValue,
       role: membership.role as PharmacyRoleValue,
     }));
+  }
+
+  async findAdminPharmacyStats(): Promise<AdminPharmacyStats> {
+    const [pendingAgg, activeAgg, suspendedAgg, recentPending] =
+      await Promise.all([
+        this.prisma.db.orm.public.Pharmacy.where({
+          status: 'PENDING_VERIFICATION',
+        }).aggregate((agg) => ({ count: agg.count() })),
+        this.prisma.db.orm.public.Pharmacy.where({
+          status: 'ACTIVE',
+        }).aggregate((agg) => ({ count: agg.count() })),
+        this.prisma.db.orm.public.Pharmacy.where({
+          status: 'SUSPENDED',
+        }).aggregate((agg) => ({ count: agg.count() })),
+        this.prisma.db.orm.public.Pharmacy.where({
+          status: 'PENDING_VERIFICATION',
+        })
+          .orderBy((p) => p.createdAt.desc())
+          .limit(5)
+          .all(),
+      ]);
+
+    return {
+      pendingCount: pendingAgg.count,
+      activeCount: activeAgg.count,
+      suspendedCount: suspendedAgg.count,
+      recentPending: recentPending.map((pharmacy) => ({
+        id: pharmacy.id,
+        name: pharmacy.name,
+        city: pharmacy.city,
+        neighborhood: pharmacy.neighborhood,
+        status: pharmacy.status as PharmacyStatusValue,
+        createdAt: pharmacy.createdAt,
+      })),
+    };
   }
 }

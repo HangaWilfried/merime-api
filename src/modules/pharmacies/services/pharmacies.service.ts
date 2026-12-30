@@ -27,6 +27,7 @@ import type {
 } from '../dto/presign-pharmacy-document.dto.js';
 import {
   PHARMACIES_REPOSITORY,
+  type AdminPharmacyStats,
   type PharmaciesRepository,
   type UserPharmacySummary,
 } from '../repositories/pharmacies.repository.js';
@@ -82,6 +83,10 @@ export class PharmaciesService {
 
   async listUserPharmacies(userId: string): Promise<UserPharmacySummary[]> {
     return this.pharmaciesRepository.findPharmaciesByUserId(userId);
+  }
+
+  async getAdminPharmacyStats(): Promise<AdminPharmacyStats> {
+    return this.pharmaciesRepository.findAdminPharmacyStats();
   }
 
   async deleteOnboardingDocument(

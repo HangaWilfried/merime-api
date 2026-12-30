@@ -141,6 +141,12 @@ describe('PharmaciesController', () => {
 
     pharmaciesRepository = {
       findPharmaciesByUserId: vi.fn(async () => []),
+      findAdminPharmacyStats: vi.fn(async () => ({
+        pendingCount: 0,
+        activeCount: 0,
+        suspendedCount: 0,
+        recentPending: [],
+      })),
       createPharmacy: createPharmacyMock as PharmaciesRepository['createPharmacy'],
     };
 
