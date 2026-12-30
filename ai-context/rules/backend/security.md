@@ -7,7 +7,9 @@
 - supprimer les propriétés non déclarées;
 - limiter les longueurs;
 - valider les prix, quantités, identifiants et formats;
-- utiliser Zod ou class-validator.
+- utiliser `class-validator` avec `class-transformer` pour les DTO NestJS;
+- configurer `ValidationPipe` avec `transform`, `whitelist` et `forbidNonWhitelisted`;
+- ne pas compter uniquement sur la validation applicative: garder les contraintes métier critiques en base.
 
 ## Secrets
 

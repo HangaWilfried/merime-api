@@ -8,7 +8,7 @@ Ces instructions s'appliquent au dépôt backend Merime.
 
 Avant toute modification, lire:
 
-- `../ai-context/README.md`
+- `ai-context/README.md`
 - `ai-context/project/backend-architecture.md`
 - `ai-context/project/backend-overview.md`
 - `ai-context/rules/backend/module-architecture.md`
@@ -31,7 +31,8 @@ Avant toute modification, lire:
 - Swagger/OpenAPI
 - Stockage objet S3-compatible
 - Docker
-- Zod ou class-validator
+- `class-validator` et `class-transformer` pour la validation des DTO NestJS
+- Vitest pour les tests unitaires et E2E
 
 ## Règles absolues
 
@@ -44,3 +45,4 @@ Avant toute modification, lire:
 - Les webhooks de paiement sont vérifiés et idempotents.
 - Les permissions vérifient l'accès à l'officine.
 - Les endpoints sont documentés avec OpenAPI.
+- Les entrées HTTP sont validées avec `ValidationPipe` et des DTO décorés.

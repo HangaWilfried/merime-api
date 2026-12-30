@@ -32,6 +32,8 @@
 - réservation concurrente;
 - annulation;
 - retrait;
+- expiration après deux heures et libération du stock réservé;
+- course entre l'expiration et la confirmation de remise;
 - code expiré;
 - code déjà utilisé.
 

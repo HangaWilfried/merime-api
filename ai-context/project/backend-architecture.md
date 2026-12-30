@@ -36,9 +36,9 @@ Les microservices ne sont pas autorisés pour le démarrage du projet. Une extra
 - Swagger/OpenAPI
 - S3-compatible object storage
 - Docker
-- Vitest ou Jest
+- Vitest
 - Supertest
-- Zod ou class-validator avec DTO
+- class-validator et class-transformer avec DTO NestJS
 
 ## Structure d'un module
 
