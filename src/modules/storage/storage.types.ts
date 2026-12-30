@@ -1,0 +1,29 @@
+export interface PresignedUploadRequest {
+  key: string;
+  mimeType: string;
+  sizeBytes: number;
+  expiresInSeconds?: number;
+}
+
+export interface PresignedUploadResult {
+  uploadUrl: string;
+  storageKey: string;
+  expiresAt: Date;
+  requiredHeaders: Record<string, string>;
+}
+
+export interface InspectedObject {
+  exists: boolean;
+  sizeBytes: number | null;
+  contentType: string | null;
+  headerBytes: Uint8Array | null;
+}
+
+export interface ObjectStorage {
+  createPresignedUpload(
+    input: PresignedUploadRequest,
+  ): Promise<PresignedUploadResult>;
+  inspectObject(key: string): Promise<InspectedObject>;
+}
+
+export const OBJECT_STORAGE = Symbol('OBJECT_STORAGE');

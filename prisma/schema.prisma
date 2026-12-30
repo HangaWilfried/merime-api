@@ -7,6 +7,50 @@ enum PlatformRole {
   ADMIN
 }
 
+enum PharmacyStatus {
+  PENDING_VERIFICATION
+  ACTION_REQUIRED
+  ACTIVE
+  REJECTED
+  SUSPENDED
+}
+
+enum PharmacyRole {
+  OWNER
+  PHARMACIST
+  STAFF
+}
+
+enum ScheduleType {
+  REGULAR
+  GUARD
+}
+
+enum DayOfWeek {
+  MONDAY
+  TUESDAY
+  WEDNESDAY
+  THURSDAY
+  FRIDAY
+  SATURDAY
+  SUNDAY
+}
+
+enum PharmacyDocumentType {
+  EXERCISE_AUTHORIZATION
+  ONPC_ATTESTATION
+  PROFESSIONAL_INSURANCE
+  ONPC_RECEIPT
+  OPENING_CONFORMITY
+  RCCM_NIU
+}
+
+enum PharmacyDocumentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -20,10 +64,12 @@ model User {
   city         String?
   neighborhood String?
   passwordHash String
-  platformRole PlatformRole  @default(USER)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  platformRole PlatformRole     @default(USER)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
   sessions     AuthSession[]
+  memberships  PharmacyMember[]
+  auditLogs    AuditLog[]
 
   @@map("users")
 }
@@ -39,4 +85,87 @@ model AuthSession {
   @@index([userId])
   @@index([expiresAt])
   @@map("auth_sessions")
+}
+
+model Pharmacy {
+  id             String             @id @default(uuid()) @db.Uuid
+  name           String
+  city           String
+  neighborhood   String
+  counterPhone   String
+  landmark       String
+  latitude       Float?
+  longitude      Float?
+  pharmacistName String
+  onpcNumber     String             @unique
+  status         PharmacyStatus     @default(PENDING_VERIFICATION)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  members        PharmacyMember[]
+  schedules      PharmacySchedule[]
+  documents      PharmacyDocument[]
+
+  @@index([city, neighborhood])
+  @@index([status])
+  @@map("pharmacies")
+}
+
+model PharmacyMember {
+  id         String       @id @default(uuid()) @db.Uuid
+  pharmacyId String       @db.Uuid
+  userId     String       @db.Uuid
+  role       PharmacyRole
+  createdAt  DateTime     @default(now())
+  pharmacy   Pharmacy     @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pharmacyId, userId])
+  @@index([userId])
+  @@map("pharmacy_members")
+}
+
+model PharmacySchedule {
+  id         String       @id @default(uuid()) @db.Uuid
+  pharmacyId String       @db.Uuid
+  type       ScheduleType
+  dayOfWeek  DayOfWeek
+  openTime   String
+  closeTime  String
+  createdAt  DateTime     @default(now())
+  pharmacy   Pharmacy     @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@index([pharmacyId, type])
+  @@map("pharmacy_schedules")
+}
+
+model PharmacyDocument {
+  id         String                 @id @default(uuid()) @db.Uuid
+  pharmacyId String                 @db.Uuid
+  type       PharmacyDocumentType
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  storageKey String
+  status     PharmacyDocumentStatus @default(PENDING)
+  createdAt  DateTime               @default(now())
+  pharmacy   Pharmacy               @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@unique([pharmacyId, type])
+  @@index([pharmacyId])
+  @@map("pharmacy_documents")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String   @db.Uuid
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@map("audit_logs")
 }
