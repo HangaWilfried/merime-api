@@ -103,6 +103,13 @@
           },
           "User": {
             "fields": {
+              "city": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -111,6 +118,13 @@
                   "typeParams": {
                     "precision": 3
                   }
+                }
+              },
+              "email": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
                 }
               },
               "id": {
@@ -122,6 +136,13 @@
               },
               "name": {
                 "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "neighborhood": {
+                "nullable": true,
                 "type": {
                   "codecId": "pg/text@1",
                   "kind": "scalar"
@@ -181,14 +202,23 @@
             },
             "storage": {
               "fields": {
+                "city": {
+                  "column": "city"
+                },
                 "createdAt": {
                   "column": "createdAt"
+                },
+                "email": {
+                  "column": "email"
                 },
                 "id": {
                   "column": "id"
                 },
                 "name": {
                   "column": "name"
+                },
+                "neighborhood": {
+                  "column": "neighborhood"
                 },
                 "passwordHash": {
                   "column": "passwordHash"
@@ -319,6 +349,11 @@
             },
             "users": {
               "columns": {
+                "city": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "createdAt": {
                   "codecId": "pg/timestamp-date@1",
                   "dataType": "pg/timestamp",
@@ -331,6 +366,11 @@
                     "precision": 3
                   }
                 },
+                "email": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "id": {
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
@@ -340,6 +380,11 @@
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
                   "nullable": false
+                },
+                "neighborhood": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "passwordHash": {
                   "codecId": "pg/text@1",
@@ -410,7 +455,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "5ec8ef684e29c97755ccb57249d49426e59f9739f959a79bfc84be9486d4b2e0"
+    "storageHash": "5d173a2c7f49b529243d11154e0cf515606d14f407db61d06256c47b96a4fe61"
   },
   "execution": {
     "executionHash": "6dbd53bd4b0c29f9a4025353166bb43266a3b08560fc723b4861ab9088e182aa",

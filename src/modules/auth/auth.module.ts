@@ -12,6 +12,6 @@ import { AuthSessionGuard } from './auth-session.guard.js';
     PrismaAuthRepository,
     { provide: AUTH_REPOSITORY, useExisting: PrismaAuthRepository },
   ],
-  exports: [AuthSessionGuard],
+  exports: [AuthService, AuthSessionGuard],
 })
 export class AuthModule {}
