@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -81,6 +82,8 @@ export class S3StorageService implements ObjectStorage {
         endpoint: this.config.endpoint,
         region: this.config.region,
         forcePathStyle: this.config.forcePathStyle,
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
         credentials: {
           accessKeyId: this.config.accessKeyId,
           secretAccessKey: this.config.secretAccessKey,
@@ -165,5 +168,15 @@ export class S3StorageService implements ObjectStorage {
 
       throw error;
     }
+  }
+
+  async deleteObject(key: string): Promise<void> {
+    const { client, bucket } = this.getClientAndBucket();
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: bucket,
+        Key: key,
+      }),
+    );
   }
 }

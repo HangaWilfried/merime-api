@@ -8,6 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { PharmaciesService } from '../pharmacies/services/pharmacies.service.js';
 import {
   ALLOWED_IMAGE_MIME_TYPES,
   MAX_AVATAR_SIZE_BYTES,
@@ -50,6 +51,7 @@ export class UsersService {
     private readonly userProfileRepository: UserProfileRepository,
     @Inject(OBJECT_STORAGE)
     private readonly objectStorage: ObjectStorage,
+    private readonly pharmaciesService: PharmaciesService,
   ) {}
 
   async presignAvatarUpload(
@@ -73,6 +75,33 @@ export class UsersService {
     };
   }
 
+  async deleteAvatar(userId: string, storageKey?: string): Promise<void> {
+    if (storageKey !== undefined) {
+      this.assertAvatarOwnership(userId, storageKey);
+      await this.objectStorage.deleteObject(storageKey);
+
+      const existing = await this.userProfileRepository.findById(userId);
+      if (existing?.avatarStorageKey === storageKey) {
+        await this.userProfileRepository.updateById(userId, {
+          avatarStorageKey: null,
+        });
+      }
+      return;
+    }
+
+    const existing = await this.userProfileRepository.findById(userId);
+    if (!existing) {
+      throw new NotFoundException('Le profil demandé est introuvable.');
+    }
+
+    if (existing.avatarStorageKey) {
+      await this.objectStorage.deleteObject(existing.avatarStorageKey);
+      await this.userProfileRepository.updateById(userId, {
+        avatarStorageKey: null,
+      });
+    }
+  }
+
   async getMyProfile(userId: string): Promise<UserProfile> {
     const profile = await this.userProfileRepository.findById(userId);
     if (!profile) {
@@ -92,6 +121,11 @@ export class UsersService {
       );
     }
 
+    const existing =
+      update.avatarStorageKey !== undefined
+        ? await this.userProfileRepository.findById(userId)
+        : null;
+
     if (
       update.avatarStorageKey !== undefined &&
       update.avatarStorageKey !== null
@@ -108,6 +142,14 @@ export class UsersService {
         throw new NotFoundException('Le profil demandé est introuvable.');
       }
 
+      if (
+        existing?.avatarStorageKey &&
+        update.avatarStorageKey !== undefined &&
+        existing.avatarStorageKey !== update.avatarStorageKey
+      ) {
+        await this.objectStorage.deleteObject(existing.avatarStorageKey);
+      }
+
       return this.toProfileResponse(profile);
     } catch (error) {
       if (isPhoneUniqueViolation(error)) {
@@ -121,9 +163,12 @@ export class UsersService {
   private async toProfileResponse(
     record: UserProfileRecord,
   ): Promise<UserProfile> {
-    const avatarUrl = record.avatarStorageKey
-      ? await this.objectStorage.createPresignedDownload(record.avatarStorageKey)
-      : null;
+    const [avatarUrl, pharmacies] = await Promise.all([
+      record.avatarStorageKey
+        ? this.objectStorage.createPresignedDownload(record.avatarStorageKey)
+        : Promise.resolve(null),
+      this.pharmaciesService.listUserPharmacies(record.id),
+    ]);
 
     return {
       id: record.id,
@@ -134,13 +179,11 @@ export class UsersService {
       city: record.city,
       neighborhood: record.neighborhood,
       avatarUrl,
+      pharmacies,
     };
   }
 
-  private async verifyUploadedAvatar(
-    userId: string,
-    storageKey: string,
-  ): Promise<void> {
+  private assertAvatarOwnership(userId: string, storageKey: string): void {
     const expectedPrefix = `users/avatars/${userId}/`;
     if (!storageKey.startsWith(expectedPrefix) || storageKey.includes('..')) {
       throw new ForbiddenException({
@@ -150,6 +193,13 @@ export class UsersService {
         details: {},
       });
     }
+  }
+
+  private async verifyUploadedAvatar(
+    userId: string,
+    storageKey: string,
+  ): Promise<void> {
+    this.assertAvatarOwnership(userId, storageKey);
 
     const inspected = await this.objectStorage.inspectObject(storageKey);
     if (!inspected.exists) {

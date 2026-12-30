@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PlatformRole } from '../auth/auth.repository.js';
+import type { UserPharmacySummary } from '../pharmacies/repositories/pharmacies.repository.js';
 import { PrismaService } from '../../database/prisma.service.js';
 
 export interface UserProfileRecord {
@@ -22,6 +23,7 @@ export interface UserProfile {
   city: string | null;
   neighborhood: string | null;
   avatarUrl: string | null;
+  pharmacies: UserPharmacySummary[];
 }
 
 export interface UserProfileUpdate {

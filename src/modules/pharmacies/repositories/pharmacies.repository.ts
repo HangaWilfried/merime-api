@@ -42,8 +42,18 @@ export interface CreatePharmacyInput {
   documents: CreatePharmacyDocumentInput[];
 }
 
+export interface UserPharmacySummary {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  status: PharmacyStatusValue;
+  role: PharmacyRoleValue;
+}
+
 export interface PharmaciesRepository {
   createPharmacy(input: CreatePharmacyInput): Promise<CreatedPharmacyRecord>;
+  findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]>;
 }
 
 export const PHARMACIES_REPOSITORY = Symbol('PHARMACIES_REPOSITORY');
@@ -143,5 +153,22 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         documents,
       };
     });
+  }
+
+  async findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]> {
+    const memberships = await this.prisma.db.orm.public.PharmacyMember.where({
+      userId,
+    })
+      .include('pharmacy')
+      .all();
+
+    return memberships.map((membership) => ({
+      id: membership.pharmacy.id,
+      name: membership.pharmacy.name,
+      city: membership.pharmacy.city,
+      neighborhood: membership.pharmacy.neighborhood,
+      status: membership.pharmacy.status as PharmacyStatusValue,
+      role: membership.role as PharmacyRoleValue,
+    }));
   }
 }

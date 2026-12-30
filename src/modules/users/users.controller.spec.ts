@@ -13,6 +13,10 @@ import {
 } from '../auth/auth.repository.js';
 import { SESSION_COOKIE } from '../auth/auth.service.js';
 import {
+  PHARMACIES_REPOSITORY,
+  type PharmaciesRepository,
+} from '../pharmacies/repositories/pharmacies.repository.js';
+import {
   OBJECT_STORAGE,
   type ObjectStorage,
 } from '../storage/storage.types.js';
@@ -81,12 +85,20 @@ describe('UsersController', () => {
       createPresignedDownload: vi.fn(
         async (key) => `https://r2.example.com/${key}?sig=get`,
       ),
+      deleteObject: vi.fn(async () => undefined),
       inspectObject: vi.fn(async () => ({
         exists: true,
         sizeBytes: 512_000,
         contentType: 'image/jpeg',
         headerBytes: JPEG_MAGIC,
       })),
+    };
+
+    const pharmaciesRepository: PharmaciesRepository = {
+      createPharmacy: vi.fn(async () => {
+        throw new Error('not used');
+      }),
+      findPharmaciesByUserId: vi.fn(async () => []),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -96,6 +108,8 @@ describe('UsersController', () => {
       .useValue(authRepository)
       .overrideProvider(USER_PROFILE_REPOSITORY)
       .useValue(userProfileRepository)
+      .overrideProvider(PHARMACIES_REPOSITORY)
+      .useValue(pharmaciesRepository)
       .overrideProvider(OBJECT_STORAGE)
       .useValue(objectStorage)
       .overrideProvider(PrismaService)
@@ -134,6 +148,7 @@ describe('UsersController', () => {
         city: null,
         neighborhood: null,
         avatarUrl: null,
+        pharmacies: [],
       });
 
     expect(lookedUpUserId).toBe(profile.id);

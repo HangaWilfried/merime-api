@@ -63,6 +63,7 @@ databaseDescribe('My profile with PostgreSQL', () => {
       }),
       createPresignedDownload: async (key) =>
         `https://s3.example.test/${key}?get=1`,
+      deleteObject: async () => undefined,
       inspectObject: async () => ({
         exists: true,
         sizeBytes: 512_000,
@@ -148,6 +149,7 @@ databaseDescribe('My profile with PostgreSQL', () => {
         city: 'Douala',
         neighborhood: 'Akwa',
         avatarUrl: `https://s3.example.test/${avatarKey}?get=1`,
+        pharmacies: [],
       });
 
     await request(app.getHttpServer())

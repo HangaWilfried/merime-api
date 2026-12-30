@@ -87,6 +87,7 @@ describe('PharmaciesService', () => {
   beforeEach(() => {
     capturedInput = null;
     repository = {
+      findPharmaciesByUserId: vi.fn(async () => []),
       createPharmacy: vi.fn(async (input) => {
         capturedInput = input;
         return {
@@ -127,6 +128,7 @@ describe('PharmaciesService', () => {
         requiredHeaders: { 'Content-Type': input.mimeType },
       })),
       createPresignedDownload: vi.fn(async (key) => `https://s3.example.com/${key}?get=1`),
+      deleteObject: vi.fn(async () => undefined),
       inspectObject: vi.fn(async (key) => {
         if (key.endsWith('auth.pdf')) {
           return {
@@ -176,15 +178,12 @@ describe('PharmaciesService', () => {
   });
 
   it('creates a pharmacy with normalized filenames and verified S3 documents', async () => {
-    const result = await service.createPharmacy(
+    await service.createPharmacy(
       OWNER_USER_ID,
       buildValidPayload(),
     );
 
-    expect(result.status).toBe(PharmacyStatusValue.PENDING_VERIFICATION);
-    expect(result.memberRole).toBe(PharmacyRoleValue.OWNER);
-    expect(result.documents[0]?.fileName).toBe('autorisation_exercice.pdf');
-    expect(result.documents[0]).not.toHaveProperty('storageKey');
+    expect(capturedInput?.documents[0]?.fileName).toBe('autorisation_exercice.pdf');
     expect(capturedInput?.ownerUserId).toBe(OWNER_USER_ID);
   });
 

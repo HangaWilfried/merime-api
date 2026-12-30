@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { PharmaciesService } from '../pharmacies/services/pharmacies.service.js';
 import type { ObjectStorage } from '../storage/storage.types.js';
 import { UsersService } from './users.service.js';
 import type {
@@ -25,6 +26,12 @@ describe('UsersService', () => {
     avatarStorageKey: null,
   };
 
+  function createPharmaciesServiceMock(): PharmaciesService {
+    return {
+      listUserPharmacies: vi.fn(async () => []),
+    } as unknown as PharmaciesService;
+  }
+
   function createObjectStorageMock(): ObjectStorage {
     return {
       createPresignedUpload: vi.fn(async (input) => ({
@@ -36,6 +43,7 @@ describe('UsersService', () => {
       createPresignedDownload: vi.fn(
         async (key) => `https://s3.example.com/${key}?sig=get`,
       ),
+      deleteObject: vi.fn(async () => undefined),
       inspectObject: vi.fn(async () => ({
         exists: true,
         sizeBytes: 512_000,
@@ -54,7 +62,11 @@ describe('UsersService', () => {
         return profile;
       }),
     };
-    const service = new UsersService(repository, createObjectStorageMock());
+    const service = new UsersService(
+      repository,
+      createObjectStorageMock(),
+      createPharmaciesServiceMock(),
+    );
 
     await expect(
       service.updateMyProfile(profile.id, {}),
@@ -73,7 +85,11 @@ describe('UsersService', () => {
         };
       }),
     };
-    const service = new UsersService(repository, createObjectStorageMock());
+    const service = new UsersService(
+      repository,
+      createObjectStorageMock(),
+      createPharmaciesServiceMock(),
+    );
 
     await expect(
       service.updateMyProfile(profile.id, { phone: '+237689001235' }),
@@ -85,7 +101,11 @@ describe('UsersService', () => {
       findById: vi.fn(async () => profile),
       updateById: vi.fn(async () => profile),
     };
-    const service = new UsersService(repository, createObjectStorageMock());
+    const service = new UsersService(
+      repository,
+      createObjectStorageMock(),
+      createPharmaciesServiceMock(),
+    );
 
     const result = await service.presignAvatarUpload(profile.id, {
       fileName: '../ma photo.jpg',
@@ -108,7 +128,11 @@ describe('UsersService', () => {
         ...update,
       })),
     };
-    const service = new UsersService(repository, createObjectStorageMock());
+    const service = new UsersService(
+      repository,
+      createObjectStorageMock(),
+      createPharmaciesServiceMock(),
+    );
 
     const updated = await service.updateMyProfile(profile.id, {
       avatarStorageKey: storageKey,
@@ -118,12 +142,45 @@ describe('UsersService', () => {
     expect(updated).not.toHaveProperty('avatarStorageKey');
   });
 
+  it('deletes the previous avatar from S3 when cleared or deleted explicitly', async () => {
+    const oldKey = `users/avatars/${profile.id}/old.jpg`;
+    const deleteObjectMock = vi.fn(async () => undefined);
+    const updateByIdMock = vi.fn(async (_id: string, update: Record<string, unknown>) => ({
+      ...profile,
+      avatarStorageKey: oldKey,
+      ...update,
+    }));
+    const objectStorage: ObjectStorage = {
+      ...createObjectStorageMock(),
+      deleteObject: deleteObjectMock,
+    };
+    const repository: UserProfileRepository = {
+      findById: vi.fn(async () => ({ ...profile, avatarStorageKey: oldKey })),
+      updateById: updateByIdMock as UserProfileRepository['updateById'],
+    };
+    const service = new UsersService(
+      repository,
+      objectStorage,
+      createPharmaciesServiceMock(),
+    );
+
+    await service.deleteAvatar(profile.id);
+    expect(deleteObjectMock).toHaveBeenCalledWith(oldKey);
+    expect(updateByIdMock).toHaveBeenCalledWith(profile.id, {
+      avatarStorageKey: null,
+    });
+  });
+
   it('rejects avatar keys belonging to another user', async () => {
     const repository: UserProfileRepository = {
       findById: vi.fn(async () => profile),
       updateById: vi.fn(async () => profile),
     };
-    const service = new UsersService(repository, createObjectStorageMock());
+    const service = new UsersService(
+      repository,
+      createObjectStorageMock(),
+      createPharmaciesServiceMock(),
+    );
 
     await expect(
       service.updateMyProfile(profile.id, {
@@ -145,7 +202,11 @@ describe('UsersService', () => {
       contentType: 'image/jpeg',
       headerBytes: new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]),
     }));
-    const service = new UsersService(repository, objectStorage);
+    const service = new UsersService(
+      repository,
+      objectStorage,
+      createPharmaciesServiceMock(),
+    );
 
     await expect(
       service.updateMyProfile(profile.id, {

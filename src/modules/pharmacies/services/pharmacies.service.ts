@@ -21,15 +21,14 @@ import {
   PharmacyDocumentTypeValue,
   ScheduleTypeValue,
 } from '../dto/create-pharmacy.dto.js';
-import type { PharmacyResponseDto } from '../dto/pharmacy-response.dto.js';
 import type {
   PresignedPharmacyDocumentDto,
   PresignPharmacyDocumentDto,
 } from '../dto/presign-pharmacy-document.dto.js';
-import { toPharmacyResponseDto } from '../mappers/pharmacy.mapper.js';
 import {
   PHARMACIES_REPOSITORY,
   type PharmaciesRepository,
+  type UserPharmacySummary,
 } from '../repositories/pharmacies.repository.js';
 
 const REQUIRED_DOCUMENT_TYPES: readonly PharmacyDocumentTypeValue[] = [
@@ -81,17 +80,38 @@ export class PharmaciesService {
     };
   }
 
+  async listUserPharmacies(userId: string): Promise<UserPharmacySummary[]> {
+    return this.pharmaciesRepository.findPharmaciesByUserId(userId);
+  }
+
+  async deleteOnboardingDocument(
+    ownerUserId: string,
+    storageKey: string,
+  ): Promise<void> {
+    const expectedPrefix = `pharmacies/onboarding/${ownerUserId}/`;
+    if (!storageKey.startsWith(expectedPrefix) || storageKey.includes('..')) {
+      throw new ForbiddenException({
+        code: 'PHARMACY_DOCUMENT_FORBIDDEN_KEY',
+        message:
+          "La clé de stockage du document n'appartient pas à cette session utilisateur.",
+        details: {},
+      });
+    }
+
+    await this.objectStorage.deleteObject(storageKey);
+  }
+
   async createPharmacy(
     ownerUserId: string,
     payload: CreatePharmacyDto,
-  ): Promise<PharmacyResponseDto> {
+  ): Promise<void> {
     this.validateCoordinates(payload.latitude, payload.longitude);
     this.validateSchedules(payload.schedules);
     this.validateDocuments(payload.documents);
     await this.verifyUploadedDocuments(ownerUserId, payload.documents);
 
     try {
-      const created = await this.pharmaciesRepository.createPharmacy({
+      await this.pharmaciesRepository.createPharmacy({
         ownerUserId,
         name: payload.name,
         city: payload.city,
@@ -116,8 +136,6 @@ export class PharmaciesService {
           storageKey: doc.storageKey,
         })),
       });
-
-      return toPharmacyResponseDto(created);
     } catch (error) {
       if (isOnpcUniqueViolation(error)) {
         throw new ConflictException({

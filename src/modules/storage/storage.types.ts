@@ -28,6 +28,7 @@ export interface ObjectStorage {
     expiresInSeconds?: number,
   ): Promise<string>;
   inspectObject(key: string): Promise<InspectedObject>;
+  deleteObject(key: string): Promise<void>;
 }
 
 export const OBJECT_STORAGE = Symbol('OBJECT_STORAGE');

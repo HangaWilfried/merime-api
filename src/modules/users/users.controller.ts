@@ -1,11 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -14,8 +16,10 @@ import {
   ApiConflictResponse,
   ApiCookieAuth,
   ApiForbiddenResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
@@ -67,6 +71,27 @@ export class UsersController {
     return this.usersService.presignAvatarUpload(
       request.authenticatedUser.id,
       payload,
+    );
+  }
+
+  @Delete('avatar')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Supprimer la photo de profil du stockage S3 et de la base',
+  })
+  @ApiQuery({ name: 'storageKey', required: false, type: String })
+  @ApiNoContentResponse({ description: 'Photo de profil supprimée' })
+  @ApiForbiddenResponse({
+    description: 'Clé de stockage de photo non autorisée pour cet utilisateur',
+  })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  deleteAvatar(
+    @Req() request: AuthenticatedRequest,
+    @Query('storageKey') storageKey?: string,
+  ): Promise<void> {
+    return this.usersService.deleteAvatar(
+      request.authenticatedUser.id,
+      storageKey?.trim() || undefined,
     );
   }
 
