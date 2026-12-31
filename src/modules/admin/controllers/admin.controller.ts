@@ -1,15 +1,37 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  ApiConflictResponse,
   ApiCookieAuth,
   ApiForbiddenResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
-import { AuthSessionGuard } from '../../auth/auth-session.guard.js';
+import {
+  AuthSessionGuard,
+  type AuthenticatedRequest,
+} from '../../auth/auth-session.guard.js';
 import { AdminDashboardDto } from '../dto/admin-dashboard.dto.js';
 import { AdminPendingPharmaciesResponseDto } from '../dto/admin-pending-pharmacies.dto.js';
+import {
+  AdminPharmacyDossierDto,
+  AdminPharmacyStatusResponseDto,
+  AdminRejectPharmacyDto,
+  AdminRequestPhotoDto,
+} from '../dto/admin-pharmacy-dossier.dto.js';
 import { AdminGuard } from '../guards/admin.guard.js';
 import { AdminService } from '../services/admin.service.js';
 
@@ -36,5 +58,74 @@ export class AdminController {
   @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
   listPendingPharmacies(): Promise<AdminPendingPharmaciesResponseDto> {
     return this.adminService.listPendingPharmacies();
+  }
+
+  @Get('pharmacies/:id')
+  @ApiOperation({ summary: "Consulter le détail d'un dossier pharmacie" })
+  @ApiOkResponse({ type: AdminPharmacyDossierDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Dossier introuvable' })
+  getPharmacyDossier(
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<AdminPharmacyDossierDto> {
+    return this.adminService.getPharmacyDossier(id);
+  }
+
+  @Post('pharmacies/:id/approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Valider et activer une officine' })
+  @ApiOkResponse({ type: AdminPharmacyStatusResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Dossier introuvable' })
+  @ApiConflictResponse({ description: 'Transition de statut invalide' })
+  approvePharmacy(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.adminService.approvePharmacy(id, request.authenticatedUser.id);
+  }
+
+  @Post('pharmacies/:id/request-photo')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Demander une pièce complémentaire (statut Action requise)',
+  })
+  @ApiOkResponse({ type: AdminPharmacyStatusResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Dossier introuvable' })
+  @ApiConflictResponse({ description: 'Transition de statut invalide' })
+  requestPharmacyPhoto(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+    @Body() payload: AdminRequestPhotoDto,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.adminService.requestPharmacyPhoto(
+      id,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Post('pharmacies/:id/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Refuser un dossier de pharmacie' })
+  @ApiOkResponse({ type: AdminPharmacyStatusResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Dossier introuvable' })
+  @ApiConflictResponse({ description: 'Transition de statut invalide' })
+  rejectPharmacy(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+    @Body() payload: AdminRejectPharmacyDto,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.adminService.rejectPharmacy(
+      id,
+      request.authenticatedUser.id,
+      payload,
+    );
   }
 }

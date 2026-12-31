@@ -95,6 +95,10 @@ describe('PharmaciesService', () => {
         recentPending: [],
       })),
       findPendingPharmacies: vi.fn(async () => []),
+      findPharmacyDossierById: vi.fn(async () => null),
+      updatePharmacyVerificationStatus: vi.fn(async () => ({
+        kind: 'not-found' as const,
+      })),
       createPharmacy: vi.fn(async (input) => {
         capturedInput = input;
         return {

@@ -11,12 +11,19 @@ import {
   type AuthSession,
 } from '../../auth/auth.repository.js';
 import { SESSION_COOKIE } from '../../auth/auth.service.js';
-import { PharmacyStatusValue } from '../../pharmacies/dto/pharmacy-response.dto.js';
+import {
+  PharmacyDocumentTypeValue,
+} from '../../pharmacies/dto/create-pharmacy.dto.js';
+import {
+  PharmacyDocumentStatusValue,
+  PharmacyStatusValue,
+} from '../../pharmacies/dto/pharmacy-response.dto.js';
 import {
   PHARMACIES_REPOSITORY,
   type PharmaciesRepository,
 } from '../../pharmacies/repositories/pharmacies.repository.js';
 import { OBJECT_STORAGE } from '../../storage/storage.types.js';
+import { PharmacyRejectionReasonValue } from '../dto/admin-pharmacy-dossier.dto.js';
 import { AdminModule } from '../admin.module.js';
 
 describe('AdminController', () => {
@@ -81,6 +88,40 @@ describe('AdminController', () => {
           createdAt: new Date('2026-12-30T19:00:00.000Z'),
         },
       ]),
+      findPharmacyDossierById: vi.fn(async (id: string) =>
+        id === '00000000-0000-4000-8000-000000000011'
+          ? {
+              id,
+              name: 'Pharmacie Saint-Luc',
+              city: 'Douala',
+              neighborhood: 'Akwa',
+              counterPhone: '+237699421805',
+              landmark: 'Bd de la Liberté, face Total',
+              latitude: 4.0511,
+              longitude: 9.7679,
+              pharmacistName: 'Dr. Mireille Ngassa',
+              onpcNumber: 'ONPC-2023-1104',
+              status: PharmacyStatusValue.PENDING_VERIFICATION,
+              createdAt: new Date('2026-12-30T20:00:00.000Z'),
+              documents: [
+                {
+                  id: '00000000-0000-4000-8000-000000000101',
+                  type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+                  fileName: 'agrement.pdf',
+                  mimeType: 'application/pdf',
+                  sizeBytes: 245760,
+                  storageKey: 'pharmacies/onboarding/agrement.pdf',
+                  status: PharmacyDocumentStatusValue.PENDING,
+                },
+              ],
+            }
+          : null,
+      ),
+      updatePharmacyVerificationStatus: vi.fn(async (input) =>
+        input.pharmacyId === '00000000-0000-4000-8000-000000000011'
+          ? { kind: 'ok' as const, id: input.pharmacyId, status: input.nextStatus }
+          : { kind: 'not-found' as const },
+      ),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -91,7 +132,11 @@ describe('AdminController', () => {
       .overrideProvider(PHARMACIES_REPOSITORY)
       .useValue(pharmaciesRepository)
       .overrideProvider(OBJECT_STORAGE)
-      .useValue({})
+      .useValue({
+        createPresignedDownload: vi.fn(
+          async (key: string) => `https://s3.example.com/${key}?signed=1`,
+        ),
+      })
       .overrideProvider(PrismaService)
       .useValue({ db: {} })
       .compile();
@@ -182,5 +227,62 @@ describe('AdminController', () => {
     expect(response.body.items[1]?.status).toBe(
       PharmacyStatusValue.ACTION_REQUIRED,
     );
+  });
+
+  it('returns pharmacy dossier detail with signed document viewUrl for ADMIN users', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+
+    expect(response.body).toMatchObject({
+      id: '00000000-0000-4000-8000-000000000011',
+      name: 'Pharmacie Saint-Luc',
+      pharmacistName: 'Dr. Mireille Ngassa',
+      onpcNumber: 'ONPC-2023-1104',
+    });
+    expect(response.body.documents[0]?.viewUrl).toBe(
+      'https://s3.example.com/pharmacies/onboarding/agrement.pdf?signed=1',
+    );
+  });
+
+  it('returns 404 when pharmacy dossier does not exist', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000099')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(404);
+  });
+
+  it('approves, requests photo, and rejects a pharmacy dossier for ADMIN users', async () => {
+    const approveRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/approve')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(approveRes.body.status).toBe(PharmacyStatusValue.ACTIVE);
+
+    const requestPhotoRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/request-photo')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        documentType: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+        message: 'Photo floue, merci de renvoyer.',
+      })
+      .expect(200);
+    expect(requestPhotoRes.body.status).toBe(
+      PharmacyStatusValue.ACTION_REQUIRED,
+    );
+
+    const rejectRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/reject')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({ reasonCode: PharmacyRejectionReasonValue.DUPLICATE_PHARMACY })
+      .expect(200);
+    expect(rejectRes.body.status).toBe(PharmacyStatusValue.REJECTED);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/reject')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({ reasonCode: PharmacyRejectionReasonValue.OTHER })
+      .expect(400);
   });
 });

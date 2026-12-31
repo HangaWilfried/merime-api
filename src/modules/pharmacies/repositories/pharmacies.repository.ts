@@ -61,6 +61,43 @@ export interface PendingPharmacySummary {
   createdAt: Date;
 }
 
+export interface PharmacyDossierRecord {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  counterPhone: string;
+  landmark: string;
+  latitude: number | null;
+  longitude: number | null;
+  pharmacistName: string;
+  onpcNumber: string;
+  status: PharmacyStatusValue;
+  createdAt: Date;
+  documents: Array<{
+    id: string;
+    type: PharmacyDocumentTypeValue;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    storageKey: string;
+    status: PharmacyDocumentStatusValue;
+  }>;
+}
+
+export interface UpdatePharmacyVerificationInput {
+  pharmacyId: string;
+  adminUserId: string;
+  nextStatus: PharmacyStatusValue;
+  auditAction: string;
+  auditMetadata?: Record<string, string | null>;
+}
+
+export type UpdatePharmacyVerificationResult =
+  | { kind: 'ok'; id: string; status: PharmacyStatusValue }
+  | { kind: 'not-found' }
+  | { kind: 'invalid-status' };
+
 export interface AdminPharmacyStats {
   pendingCount: number;
   activeCount: number;
@@ -80,6 +117,10 @@ export interface PharmaciesRepository {
   findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]>;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
+  findPharmacyDossierById(id: string): Promise<PharmacyDossierRecord | null>;
+  updatePharmacyVerificationStatus(
+    input: UpdatePharmacyVerificationInput,
+  ): Promise<UpdatePharmacyVerificationResult>;
 }
 
 export const PHARMACIES_REPOSITORY = Symbol('PHARMACIES_REPOSITORY');
@@ -249,5 +290,93 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       status: pharmacy.status as PharmacyStatusValue,
       createdAt: pharmacy.createdAt,
     }));
+  }
+
+  async findPharmacyDossierById(
+    id: string,
+  ): Promise<PharmacyDossierRecord | null> {
+    const [pharmacy, documents] = await Promise.all([
+      this.prisma.db.orm.public.Pharmacy.where({ id }).first(),
+      this.prisma.db.orm.public.PharmacyDocument.where({
+        pharmacyId: id,
+      }).all(),
+    ]);
+
+    if (!pharmacy) {
+      return null;
+    }
+
+    return {
+      id: pharmacy.id,
+      name: pharmacy.name,
+      city: pharmacy.city,
+      neighborhood: pharmacy.neighborhood,
+      counterPhone: pharmacy.counterPhone,
+      landmark: pharmacy.landmark,
+      latitude: pharmacy.latitude,
+      longitude: pharmacy.longitude,
+      pharmacistName: pharmacy.pharmacistName,
+      onpcNumber: pharmacy.onpcNumber,
+      status: pharmacy.status as PharmacyStatusValue,
+      createdAt: pharmacy.createdAt,
+      documents: documents.map((doc) => ({
+        id: doc.id,
+        type: doc.type as PharmacyDocumentTypeValue,
+        fileName: doc.fileName,
+        mimeType: doc.mimeType,
+        sizeBytes: doc.sizeBytes,
+        storageKey: doc.storageKey,
+        status: doc.status as PharmacyDocumentStatusValue,
+      })),
+    };
+  }
+
+  async updatePharmacyVerificationStatus(
+    input: UpdatePharmacyVerificationInput,
+  ): Promise<UpdatePharmacyVerificationResult> {
+    return this.prisma.db.transaction(async (tx) => {
+      const pharmacy = await tx.orm.public.Pharmacy.where({
+        id: input.pharmacyId,
+      }).first();
+
+      if (!pharmacy) {
+        return { kind: 'not-found' };
+      }
+
+      if (
+        pharmacy.status !== 'PENDING_VERIFICATION' &&
+        pharmacy.status !== 'ACTION_REQUIRED'
+      ) {
+        return { kind: 'invalid-status' };
+      }
+
+      await tx.orm.public.Pharmacy.where({
+        id: input.pharmacyId,
+      }).updateFirst({
+        status: input.nextStatus,
+      });
+
+      if (input.nextStatus === 'ACTIVE') {
+        await tx.orm.public.PharmacyDocument.where({
+          pharmacyId: input.pharmacyId,
+        }).updateAll({
+          status: 'APPROVED',
+        });
+      }
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.adminUserId,
+        action: input.auditAction,
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: input.auditMetadata ?? {},
+      });
+
+      return {
+        kind: 'ok',
+        id: input.pharmacyId,
+        status: input.nextStatus,
+      };
+    });
   }
 }

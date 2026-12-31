@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +22,10 @@ import {
   PharmacyDocumentTypeValue,
   ScheduleTypeValue,
 } from '../dto/create-pharmacy.dto.js';
+import type {
+  PharmacyDocumentStatusValue,
+  PharmacyStatusValue,
+} from '../dto/pharmacy-response.dto.js';
 import type {
   PresignedPharmacyDocumentDto,
   PresignPharmacyDocumentDto,
@@ -92,6 +97,144 @@ export class PharmaciesService {
 
   async listPendingPharmacies(): Promise<PendingPharmacySummary[]> {
     return this.pharmaciesRepository.findPendingPharmacies();
+  }
+
+  async getPharmacyDossier(pharmacyId: string): Promise<{
+    id: string;
+    name: string;
+    city: string;
+    neighborhood: string;
+    counterPhone: string;
+    landmark: string;
+    latitude: number | null;
+    longitude: number | null;
+    pharmacistName: string;
+    onpcNumber: string;
+    status: PharmacyStatusValue;
+    createdAt: Date;
+    documents: Array<{
+      id: string;
+      type: PharmacyDocumentTypeValue;
+      fileName: string;
+      mimeType: string;
+      sizeBytes: number;
+      status: PharmacyDocumentStatusValue;
+      viewUrl: string;
+    }>;
+  }> {
+    const dossier =
+      await this.pharmaciesRepository.findPharmacyDossierById(pharmacyId);
+    if (!dossier) {
+      throw new NotFoundException({
+        code: 'PHARMACY_NOT_FOUND',
+        message: 'Dossier de pharmacie introuvable.',
+        details: {},
+      });
+    }
+
+    const documents = await Promise.all(
+      dossier.documents.map(async (doc) => ({
+        id: doc.id,
+        type: doc.type,
+        fileName: doc.fileName,
+        mimeType: doc.mimeType,
+        sizeBytes: doc.sizeBytes,
+        status: doc.status,
+        viewUrl: await this.objectStorage.createPresignedDownload(
+          doc.storageKey,
+          900,
+        ),
+      })),
+    );
+
+    return {
+      ...dossier,
+      documents,
+    };
+  }
+
+  async approvePharmacy(
+    pharmacyId: string,
+    adminUserId: string,
+  ): Promise<{ id: string; status: PharmacyStatusValue }> {
+    return this.applyVerificationUpdate({
+      pharmacyId,
+      adminUserId,
+      nextStatus: 'ACTIVE' as PharmacyStatusValue,
+      auditAction: 'PHARMACY_APPROVED',
+    });
+  }
+
+  async requestPharmacyPhoto(
+    pharmacyId: string,
+    adminUserId: string,
+    input: { documentType?: PharmacyDocumentTypeValue; message: string },
+  ): Promise<{ id: string; status: PharmacyStatusValue }> {
+    return this.applyVerificationUpdate({
+      pharmacyId,
+      adminUserId,
+      nextStatus: 'ACTION_REQUIRED' as PharmacyStatusValue,
+      auditAction: 'PHARMACY_ACTION_REQUIRED',
+      auditMetadata: {
+        documentType: input.documentType ?? null,
+        message: input.message.trim(),
+      },
+    });
+  }
+
+  async rejectPharmacy(
+    pharmacyId: string,
+    adminUserId: string,
+    input: { reasonCode: string; customReason?: string },
+  ): Promise<{ id: string; status: PharmacyStatusValue }> {
+    const trimmedCustom = input.customReason?.trim() ?? '';
+    if (input.reasonCode === 'OTHER' && trimmedCustom.length === 0) {
+      throw new BadRequestException({
+        code: 'PHARMACY_REJECTION_REASON_REQUIRED',
+        message: 'Un motif détaillé est requis lorsque le code est OTHER.',
+        details: {},
+      });
+    }
+
+    return this.applyVerificationUpdate({
+      pharmacyId,
+      adminUserId,
+      nextStatus: 'REJECTED' as PharmacyStatusValue,
+      auditAction: 'PHARMACY_REJECTED',
+      auditMetadata: {
+        reasonCode: input.reasonCode,
+        customReason: trimmedCustom.length > 0 ? trimmedCustom : null,
+      },
+    });
+  }
+
+  private async applyVerificationUpdate(input: {
+    pharmacyId: string;
+    adminUserId: string;
+    nextStatus: PharmacyStatusValue;
+    auditAction: string;
+    auditMetadata?: Record<string, string | null>;
+  }): Promise<{ id: string; status: PharmacyStatusValue }> {
+    const result =
+      await this.pharmaciesRepository.updatePharmacyVerificationStatus(input);
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'PHARMACY_NOT_FOUND',
+        message: 'Dossier de pharmacie introuvable.',
+        details: {},
+      });
+    }
+    if (result.kind === 'invalid-status') {
+      throw new ConflictException({
+        code: 'PHARMACY_INVALID_STATUS_TRANSITION',
+        message: 'Ce dossier ne peut plus être modifié depuis son statut actuel.',
+        details: {},
+      });
+    }
+    return {
+      id: result.id,
+      status: result.status,
+    };
   }
 
   async deleteOnboardingDocument(

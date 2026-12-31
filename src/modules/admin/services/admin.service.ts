@@ -5,6 +5,12 @@ import type {
   AdminDashboardDto,
 } from '../dto/admin-dashboard.dto.js';
 import type { AdminPendingPharmaciesResponseDto } from '../dto/admin-pending-pharmacies.dto.js';
+import type {
+  AdminPharmacyDossierDto,
+  AdminPharmacyStatusResponseDto,
+  AdminRejectPharmacyDto,
+  AdminRequestPhotoDto,
+} from '../dto/admin-pharmacy-dossier.dto.js';
 
 function buildEmptySevenDaySeries(): AdminDailyCountDto[] {
   const days: AdminDailyCountDto[] = [];
@@ -61,5 +67,37 @@ export class AdminService {
         createdAt: pharmacy.createdAt.toISOString(),
       })),
     };
+  }
+
+  async getPharmacyDossier(id: string): Promise<AdminPharmacyDossierDto> {
+    const dossier = await this.pharmaciesService.getPharmacyDossier(id);
+
+    return {
+      ...dossier,
+      createdAt: dossier.createdAt.toISOString(),
+    };
+  }
+
+  approvePharmacy(
+    id: string,
+    adminUserId: string,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.pharmaciesService.approvePharmacy(id, adminUserId);
+  }
+
+  requestPharmacyPhoto(
+    id: string,
+    adminUserId: string,
+    payload: AdminRequestPhotoDto,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.pharmaciesService.requestPharmacyPhoto(id, adminUserId, payload);
+  }
+
+  rejectPharmacy(
+    id: string,
+    adminUserId: string,
+    payload: AdminRejectPharmacyDto,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.pharmaciesService.rejectPharmacy(id, adminUserId, payload);
   }
 }

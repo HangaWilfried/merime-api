@@ -106,6 +106,10 @@ describe('UsersController', () => {
         recentPending: [],
       })),
       findPendingPharmacies: vi.fn(async () => []),
+      findPharmacyDossierById: vi.fn(async () => null),
+      updatePharmacyVerificationStatus: vi.fn(async () => ({
+        kind: 'not-found' as const,
+      })),
     };
 
     const moduleRef = await Test.createTestingModule({
