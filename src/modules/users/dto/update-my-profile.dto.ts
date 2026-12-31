@@ -58,4 +58,17 @@ export class UpdateMyProfileDto {
   @IsString()
   @MaxLength(100)
   neighborhood?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: 255,
+    nullable: true,
+    description: 'Clé objet S3 obtenue via POST /api/v1/users/me/avatar/presign (ou null pour supprimer)',
+  })
+  @Transform(({ value }) => normalizeOptionalText(value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  @Matches(/^[a-zA-Z0-9][a-zA-Z0-9/_\-.]+$/)
+  avatarStorageKey?: string | null;
 }

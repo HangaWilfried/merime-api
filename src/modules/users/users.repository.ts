@@ -1,6 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import type { PlatformRole } from '../auth/auth.repository.js';
+import type { UserPharmacySummary } from '../pharmacies/repositories/pharmacies.repository.js';
 import { PrismaService } from '../../database/prisma.service.js';
+
+export interface UserProfileRecord {
+  id: string;
+  name: string;
+  phone: string;
+  platformRole: PlatformRole;
+  email: string | null;
+  city: string | null;
+  neighborhood: string | null;
+  avatarStorageKey: string | null;
+}
 
 export interface UserProfile {
   id: string;
@@ -10,6 +22,8 @@ export interface UserProfile {
   email: string | null;
   city: string | null;
   neighborhood: string | null;
+  avatarUrl: string | null;
+  pharmacies: UserPharmacySummary[];
 }
 
 export interface UserProfileUpdate {
@@ -18,14 +32,15 @@ export interface UserProfileUpdate {
   email?: string | null;
   city?: string | null;
   neighborhood?: string | null;
+  avatarStorageKey?: string | null;
 }
 
 export interface UserProfileRepository {
-  findById(userId: string): Promise<UserProfile | null>;
+  findById(userId: string): Promise<UserProfileRecord | null>;
   updateById(
     userId: string,
     update: UserProfileUpdate,
-  ): Promise<UserProfile | null>;
+  ): Promise<UserProfileRecord | null>;
 }
 
 export const USER_PROFILE_REPOSITORY = Symbol('USER_PROFILE_REPOSITORY');
@@ -34,7 +49,7 @@ export const USER_PROFILE_REPOSITORY = Symbol('USER_PROFILE_REPOSITORY');
 export class PrismaUserProfileRepository implements UserProfileRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findById(userId: string): Promise<UserProfile | null> {
+  async findById(userId: string): Promise<UserProfileRecord | null> {
     const user = await this.prisma.db.orm.public.User.where({
       id: userId,
     }).first();
@@ -47,6 +62,7 @@ export class PrismaUserProfileRepository implements UserProfileRepository {
           email: user.email,
           city: user.city,
           neighborhood: user.neighborhood,
+          avatarStorageKey: user.avatarStorageKey,
         }
       : null;
   }
@@ -54,7 +70,7 @@ export class PrismaUserProfileRepository implements UserProfileRepository {
   async updateById(
     userId: string,
     update: UserProfileUpdate,
-  ): Promise<UserProfile | null> {
+  ): Promise<UserProfileRecord | null> {
     const user = await this.prisma.db.orm.public.User.where({
       id: userId,
     }).updateFirst(update);
@@ -67,6 +83,7 @@ export class PrismaUserProfileRepository implements UserProfileRepository {
           email: user.email,
           city: user.city,
           neighborhood: user.neighborhood,
+          avatarStorageKey: user.avatarStorageKey,
         }
       : null;
   }

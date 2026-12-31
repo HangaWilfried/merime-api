@@ -59,6 +59,8 @@ databaseDescribe('Pharmacies creation with PostgreSQL', () => {
         expiresAt: new Date(Date.now() + 900_000),
         requiredHeaders: { 'Content-Type': input.mimeType },
       }),
+      createPresignedDownload: async (key) => `https://s3.example.test/${key}?get=1`,
+      deleteObject: async () => undefined,
       inspectObject: async (key) => {
         if (key.endsWith('.jpg')) {
           return {
@@ -183,23 +185,24 @@ databaseDescribe('Pharmacies creation with PostgreSQL', () => {
       ],
     };
 
-    const response = await request(app.getHttpServer())
+    await request(app.getHttpServer())
       .post('/api/v1/pharmacies')
       .set('Cookie', cookie)
       .send(payload)
-      .expect(201);
+      .expect(204);
 
-    createdPharmacyId = response.body.id as string;
-    expect(response.body.status).toBe(PharmacyStatusValue.PENDING_VERIFICATION);
-    expect(response.body.memberRole).toBe(PharmacyRoleValue.OWNER);
-    expect(response.body.schedules).toHaveLength(2);
-    expect(response.body.documents).toHaveLength(4);
+    const pharmacy = await prisma.db.orm.public.Pharmacy.where({
+      onpcNumber,
+    }).first();
+    expect(pharmacy).not.toBeNull();
+    createdPharmacyId = pharmacy!.id;
+    expect(pharmacy!.status).toBe(PharmacyStatusValue.PENDING_VERIFICATION);
 
     const member = await prisma.db.orm.public.PharmacyMember.where({
       pharmacyId: createdPharmacyId,
       userId,
     }).first();
-    expect(member?.role).toBe('OWNER');
+    expect(member?.role).toBe(PharmacyRoleValue.OWNER);
 
     const audit = await prisma.db.orm.public.AuditLog.where({
       entityId: createdPharmacyId,

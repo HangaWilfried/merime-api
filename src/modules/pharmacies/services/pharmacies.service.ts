@@ -4,10 +4,14 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { basename } from 'node:path';
+import {
+  matchesMagicBytes,
+  normalizeFileName,
+} from '../../storage/file-validation.js';
 import {
   OBJECT_STORAGE,
   type ObjectStorage,
@@ -18,15 +22,23 @@ import {
   PharmacyDocumentTypeValue,
   ScheduleTypeValue,
 } from '../dto/create-pharmacy.dto.js';
-import type { PharmacyResponseDto } from '../dto/pharmacy-response.dto.js';
+import type {
+  PharmacyDocumentStatusValue,
+  PharmacyStatusValue,
+} from '../dto/pharmacy-response.dto.js';
 import type {
   PresignedPharmacyDocumentDto,
   PresignPharmacyDocumentDto,
 } from '../dto/presign-pharmacy-document.dto.js';
-import { toPharmacyResponseDto } from '../mappers/pharmacy.mapper.js';
 import {
   PHARMACIES_REPOSITORY,
+  type AdminPharmaciesFilter,
+  type AdminPharmaciesResult,
+  type AdminPharmacyDetailRecord,
+  type AdminPharmacyStats,
+  type PendingPharmacySummary,
   type PharmaciesRepository,
+  type UserPharmacySummary,
 } from '../repositories/pharmacies.repository.js';
 
 const REQUIRED_DOCUMENT_TYPES: readonly PharmacyDocumentTypeValue[] = [
@@ -46,60 +58,6 @@ function isOnpcUniqueViolation(error: unknown): boolean {
     'constraint' in error &&
     error.constraint === 'pharmacies_onpcNumber_key'
   );
-}
-
-function normalizeFileName(rawFileName: string): string {
-  const base = basename(rawFileName.trim()).replace(/[^a-zA-Z0-9._-]/g, '_');
-  return base.length > 0 ? base : 'document';
-}
-
-function matchesMagicBytes(
-  mimeType: string,
-  bytes: Uint8Array | null,
-): boolean {
-  if (!bytes || bytes.length < 4) {
-    return false;
-  }
-
-  switch (mimeType) {
-    case 'application/pdf':
-      return (
-        bytes.length >= 5 &&
-        bytes[0] === 0x25 &&
-        bytes[1] === 0x50 &&
-        bytes[2] === 0x44 &&
-        bytes[3] === 0x46 &&
-        bytes[4] === 0x2d
-      );
-    case 'image/jpeg':
-      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
-    case 'image/png':
-      return (
-        bytes.length >= 8 &&
-        bytes[0] === 0x89 &&
-        bytes[1] === 0x50 &&
-        bytes[2] === 0x4e &&
-        bytes[3] === 0x47 &&
-        bytes[4] === 0x0d &&
-        bytes[5] === 0x0a &&
-        bytes[6] === 0x1a &&
-        bytes[7] === 0x0a
-      );
-    case 'image/webp':
-      return (
-        bytes.length >= 12 &&
-        bytes[0] === 0x52 &&
-        bytes[1] === 0x49 &&
-        bytes[2] === 0x46 &&
-        bytes[3] === 0x46 &&
-        bytes[8] === 0x57 &&
-        bytes[9] === 0x45 &&
-        bytes[10] === 0x42 &&
-        bytes[11] === 0x50
-      );
-    default:
-      return false;
-  }
 }
 
 @Injectable()
@@ -132,17 +90,273 @@ export class PharmaciesService {
     };
   }
 
+  async listUserPharmacies(userId: string): Promise<UserPharmacySummary[]> {
+    return this.pharmaciesRepository.findPharmaciesByUserId(userId);
+  }
+
+  async getAdminPharmacyStats(): Promise<AdminPharmacyStats> {
+    return this.pharmaciesRepository.findAdminPharmacyStats();
+  }
+
+  async listPendingPharmacies(): Promise<PendingPharmacySummary[]> {
+    return this.pharmaciesRepository.findPendingPharmacies();
+  }
+
+  async listAdminPharmacies(
+    filter: AdminPharmaciesFilter,
+  ): Promise<AdminPharmaciesResult> {
+    return this.pharmaciesRepository.findAdminPharmacies(filter);
+  }
+
+  async getAdminPharmacyDetail(
+    pharmacyId: string,
+  ): Promise<AdminPharmacyDetailRecord> {
+    const detail =
+      await this.pharmaciesRepository.findAdminPharmacyDetailById(pharmacyId);
+    if (!detail) {
+      throw new NotFoundException({
+        code: 'PHARMACY_NOT_FOUND',
+        message: 'Pharmacie introuvable.',
+        details: {},
+      });
+    }
+    return detail;
+  }
+
+  async suspendAdminPharmacy(
+    pharmacyId: string,
+    adminUserId: string,
+    input: { reasonCode: string; customReason?: string },
+  ): Promise<{ id: string; status: PharmacyStatusValue }> {
+    const trimmedCustom = input.customReason?.trim() ?? '';
+    if (input.reasonCode === 'OTHER' && trimmedCustom.length === 0) {
+      throw new BadRequestException({
+        code: 'PHARMACY_SUSPENSION_REASON_REQUIRED',
+        message: 'Un motif détaillé est requis lorsque le code est OTHER.',
+        details: {},
+      });
+    }
+
+    const result =
+      await this.pharmaciesRepository.updateAdminPharmacySuspension({
+        pharmacyId,
+        adminUserId,
+        nextStatus: 'SUSPENDED',
+        auditAction: 'PHARMACY_SUSPENDED',
+        auditMetadata: {
+          reasonCode: input.reasonCode,
+          customReason: trimmedCustom.length > 0 ? trimmedCustom : null,
+        },
+      });
+    return this.unwrapStatusResult(result);
+  }
+
+  async reactivateAdminPharmacy(
+    pharmacyId: string,
+    adminUserId: string,
+  ): Promise<{ id: string; status: PharmacyStatusValue }> {
+    const result =
+      await this.pharmaciesRepository.updateAdminPharmacySuspension({
+        pharmacyId,
+        adminUserId,
+        nextStatus: 'ACTIVE',
+        auditAction: 'PHARMACY_REACTIVATED',
+      });
+    return this.unwrapStatusResult(result);
+  }
+
+  private unwrapStatusResult(
+    result:
+      | { kind: 'ok'; id: string; status: PharmacyStatusValue }
+      | { kind: 'not-found' }
+      | { kind: 'invalid-status' },
+  ): { id: string; status: PharmacyStatusValue } {
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'PHARMACY_NOT_FOUND',
+        message: 'Pharmacie introuvable.',
+        details: {},
+      });
+    }
+    if (result.kind === 'invalid-status') {
+      throw new ConflictException({
+        code: 'PHARMACY_INVALID_STATUS_TRANSITION',
+        message: 'Cette pharmacie ne peut pas changer vers ce statut.',
+        details: {},
+      });
+    }
+    return {
+      id: result.id,
+      status: result.status,
+    };
+  }
+
+  async getPharmacyDossier(pharmacyId: string): Promise<{
+    id: string;
+    name: string;
+    city: string;
+    neighborhood: string;
+    counterPhone: string;
+    landmark: string;
+    latitude: number | null;
+    longitude: number | null;
+    pharmacistName: string;
+    onpcNumber: string;
+    status: PharmacyStatusValue;
+    createdAt: Date;
+    documents: Array<{
+      id: string;
+      type: PharmacyDocumentTypeValue;
+      fileName: string;
+      mimeType: string;
+      sizeBytes: number;
+      status: PharmacyDocumentStatusValue;
+      viewUrl: string;
+    }>;
+  }> {
+    const dossier =
+      await this.pharmaciesRepository.findPharmacyDossierById(pharmacyId);
+    if (!dossier) {
+      throw new NotFoundException({
+        code: 'PHARMACY_NOT_FOUND',
+        message: 'Dossier de pharmacie introuvable.',
+        details: {},
+      });
+    }
+
+    const documents = await Promise.all(
+      dossier.documents.map(async (doc) => ({
+        id: doc.id,
+        type: doc.type,
+        fileName: doc.fileName,
+        mimeType: doc.mimeType,
+        sizeBytes: doc.sizeBytes,
+        status: doc.status,
+        viewUrl: await this.objectStorage.createPresignedDownload(
+          doc.storageKey,
+          900,
+        ),
+      })),
+    );
+
+    return {
+      ...dossier,
+      documents,
+    };
+  }
+
+  async approvePharmacy(
+    pharmacyId: string,
+    adminUserId: string,
+  ): Promise<{ id: string; status: PharmacyStatusValue }> {
+    return this.applyVerificationUpdate({
+      pharmacyId,
+      adminUserId,
+      nextStatus: 'ACTIVE' as PharmacyStatusValue,
+      auditAction: 'PHARMACY_APPROVED',
+    });
+  }
+
+  async requestPharmacyPhoto(
+    pharmacyId: string,
+    adminUserId: string,
+    input: { documentType?: PharmacyDocumentTypeValue; message: string },
+  ): Promise<{ id: string; status: PharmacyStatusValue }> {
+    return this.applyVerificationUpdate({
+      pharmacyId,
+      adminUserId,
+      nextStatus: 'ACTION_REQUIRED' as PharmacyStatusValue,
+      auditAction: 'PHARMACY_ACTION_REQUIRED',
+      auditMetadata: {
+        documentType: input.documentType ?? null,
+        message: input.message.trim(),
+      },
+    });
+  }
+
+  async rejectPharmacy(
+    pharmacyId: string,
+    adminUserId: string,
+    input: { reasonCode: string; customReason?: string },
+  ): Promise<{ id: string; status: PharmacyStatusValue }> {
+    const trimmedCustom = input.customReason?.trim() ?? '';
+    if (input.reasonCode === 'OTHER' && trimmedCustom.length === 0) {
+      throw new BadRequestException({
+        code: 'PHARMACY_REJECTION_REASON_REQUIRED',
+        message: 'Un motif détaillé est requis lorsque le code est OTHER.',
+        details: {},
+      });
+    }
+
+    return this.applyVerificationUpdate({
+      pharmacyId,
+      adminUserId,
+      nextStatus: 'REJECTED' as PharmacyStatusValue,
+      auditAction: 'PHARMACY_REJECTED',
+      auditMetadata: {
+        reasonCode: input.reasonCode,
+        customReason: trimmedCustom.length > 0 ? trimmedCustom : null,
+      },
+    });
+  }
+
+  private async applyVerificationUpdate(input: {
+    pharmacyId: string;
+    adminUserId: string;
+    nextStatus: PharmacyStatusValue;
+    auditAction: string;
+    auditMetadata?: Record<string, string | null>;
+  }): Promise<{ id: string; status: PharmacyStatusValue }> {
+    const result =
+      await this.pharmaciesRepository.updatePharmacyVerificationStatus(input);
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'PHARMACY_NOT_FOUND',
+        message: 'Dossier de pharmacie introuvable.',
+        details: {},
+      });
+    }
+    if (result.kind === 'invalid-status') {
+      throw new ConflictException({
+        code: 'PHARMACY_INVALID_STATUS_TRANSITION',
+        message: 'Ce dossier ne peut plus être modifié depuis son statut actuel.',
+        details: {},
+      });
+    }
+    return {
+      id: result.id,
+      status: result.status,
+    };
+  }
+
+  async deleteOnboardingDocument(
+    ownerUserId: string,
+    storageKey: string,
+  ): Promise<void> {
+    const expectedPrefix = `pharmacies/onboarding/${ownerUserId}/`;
+    if (!storageKey.startsWith(expectedPrefix) || storageKey.includes('..')) {
+      throw new ForbiddenException({
+        code: 'PHARMACY_DOCUMENT_FORBIDDEN_KEY',
+        message:
+          "La clé de stockage du document n'appartient pas à cette session utilisateur.",
+        details: {},
+      });
+    }
+
+    await this.objectStorage.deleteObject(storageKey);
+  }
+
   async createPharmacy(
     ownerUserId: string,
     payload: CreatePharmacyDto,
-  ): Promise<PharmacyResponseDto> {
+  ): Promise<void> {
     this.validateCoordinates(payload.latitude, payload.longitude);
     this.validateSchedules(payload.schedules);
     this.validateDocuments(payload.documents);
     await this.verifyUploadedDocuments(ownerUserId, payload.documents);
 
     try {
-      const created = await this.pharmaciesRepository.createPharmacy({
+      await this.pharmaciesRepository.createPharmacy({
         ownerUserId,
         name: payload.name,
         city: payload.city,
@@ -167,8 +381,6 @@ export class PharmaciesService {
           storageKey: doc.storageKey,
         })),
       });
-
-      return toPharmacyResponseDto(created);
     } catch (error) {
       if (isOnpcUniqueViolation(error)) {
         throw new ConflictException({

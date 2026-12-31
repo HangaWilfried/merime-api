@@ -89,6 +89,7 @@ function validBody() {
 describe('PharmaciesController', () => {
   let app: INestApplication<App>;
   let session: AuthSession;
+  let createPharmacyMock: ReturnType<typeof vi.fn>;
   let pharmaciesRepository: PharmaciesRepository;
   let objectStorage: ObjectStorage;
 
@@ -110,34 +111,57 @@ describe('PharmaciesController', () => {
       deleteSession: vi.fn(async () => undefined),
     };
 
-    pharmaciesRepository = {
-      createPharmacy: vi.fn(async (input) => ({
-        id: '00000000-0000-4000-8000-000000000010',
-        name: input.name,
-        city: input.city,
-        neighborhood: input.neighborhood,
-        counterPhone: input.counterPhone,
-        landmark: input.landmark,
-        latitude: input.latitude,
-        longitude: input.longitude,
-        pharmacistName: input.pharmacistName,
-        onpcNumber: input.onpcNumber,
-        status: PharmacyStatusValue.PENDING_VERIFICATION,
-        memberRole: PharmacyRoleValue.OWNER,
-        createdAt: new Date('2026-12-30T17:00:00.000Z'),
-        schedules: input.schedules.map((s, idx) => ({
-          id: `00000000-0000-4000-8000-00000000010${idx}`,
-          ...s,
-        })),
-        documents: input.documents.map((d, idx) => ({
-          id: `00000000-0000-4000-8000-00000000020${idx}`,
-          type: d.type,
-          fileName: d.fileName,
-          mimeType: d.mimeType,
-          sizeBytes: d.sizeBytes,
-          status: PharmacyDocumentStatusValue.PENDING,
-        })),
+    createPharmacyMock = vi.fn(async (input) => ({
+      id: '00000000-0000-4000-8000-000000000010',
+      name: input.name,
+      city: input.city,
+      neighborhood: input.neighborhood,
+      counterPhone: input.counterPhone,
+      landmark: input.landmark,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      pharmacistName: input.pharmacistName,
+      onpcNumber: input.onpcNumber,
+      status: PharmacyStatusValue.PENDING_VERIFICATION,
+      memberRole: PharmacyRoleValue.OWNER,
+      createdAt: new Date('2026-12-30T17:00:00.000Z'),
+      schedules: input.schedules.map((s: Record<string, unknown>, idx: number) => ({
+        id: `00000000-0000-4000-8000-00000000010${idx}`,
+        ...s,
       })),
+      documents: input.documents.map((d: Record<string, unknown>, idx: number) => ({
+        id: `00000000-0000-4000-8000-00000000020${idx}`,
+        type: d.type,
+        fileName: d.fileName,
+        mimeType: d.mimeType,
+        sizeBytes: d.sizeBytes,
+        status: PharmacyDocumentStatusValue.PENDING,
+      })),
+    }));
+
+    pharmaciesRepository = {
+      findPharmaciesByUserId: vi.fn(async () => []),
+      findAdminPharmacyStats: vi.fn(async () => ({
+        pendingCount: 0,
+        activeCount: 0,
+        suspendedCount: 0,
+        recentPending: [],
+      })),
+      findPendingPharmacies: vi.fn(async () => []),
+      findAdminPharmacies: vi.fn(async () => ({
+        items: [],
+        cities: [],
+        neighborhoods: [],
+      })),
+      findPharmacyDossierById: vi.fn(async () => null),
+      findAdminPharmacyDetailById: vi.fn(async () => null),
+      updatePharmacyVerificationStatus: vi.fn(async () => ({
+        kind: 'not-found' as const,
+      })),
+      updateAdminPharmacySuspension: vi.fn(async () => ({
+        kind: 'not-found' as const,
+      })),
+      createPharmacy: createPharmacyMock as PharmaciesRepository['createPharmacy'],
     };
 
     objectStorage = {
@@ -147,6 +171,8 @@ describe('PharmaciesController', () => {
         expiresAt: new Date('2026-12-30T18:15:00.000Z'),
         requiredHeaders: { 'Content-Type': input.mimeType },
       })),
+      createPresignedDownload: vi.fn(async (key) => `https://r2.example.com/${key}?get=1`),
+      deleteObject: vi.fn(async () => undefined),
       inspectObject: vi.fn(async (key) => {
         if (key.endsWith('autorisation-exercice.pdf')) {
           return {
@@ -251,19 +277,15 @@ describe('PharmaciesController', () => {
       .expect(400);
   });
 
-  it('creates a pharmacy and returns 201 without exposing internal storageKey', async () => {
+  it('creates a pharmacy and returns 204', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/pharmacies')
       .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
       .send(validBody())
-      .expect(201);
+      .expect(204);
 
-    expect(response.body.id).toBe('00000000-0000-4000-8000-000000000010');
-    expect(response.body.status).toBe(PharmacyStatusValue.PENDING_VERIFICATION);
-    expect(response.body.memberRole).toBe(PharmacyRoleValue.OWNER);
-    expect(response.body.schedules).toHaveLength(2);
-    expect(response.body.documents).toHaveLength(3);
-    expect(response.body.documents[0]).not.toHaveProperty('storageKey');
+    expect(response.body).toEqual({});
+    expect(createPharmacyMock).toHaveBeenCalledOnce();
   });
 
   it('rejects non-whitelisted properties and invalid MIME types with 400', async () => {

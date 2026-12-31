@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
   PutObjectCommand,
@@ -81,6 +82,8 @@ export class S3StorageService implements ObjectStorage {
         endpoint: this.config.endpoint,
         region: this.config.region,
         forcePathStyle: this.config.forcePathStyle,
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
         credentials: {
           accessKeyId: this.config.accessKeyId,
           secretAccessKey: this.config.secretAccessKey,
@@ -115,6 +118,18 @@ export class S3StorageService implements ObjectStorage {
         'Content-Type': input.mimeType,
       },
     };
+  }
+
+  async createPresignedDownload(
+    key: string,
+    expiresInSeconds = DEFAULT_PRESIGN_EXPIRES_IN_SECONDS,
+  ): Promise<string> {
+    const { client, bucket } = this.getClientAndBucket();
+    const command = new GetObjectCommand({
+      Bucket: bucket,
+      Key: key,
+    });
+    return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
   }
 
   async inspectObject(key: string): Promise<InspectedObject> {
@@ -153,5 +168,15 @@ export class S3StorageService implements ObjectStorage {
 
       throw error;
     }
+  }
+
+  async deleteObject(key: string): Promise<void> {
+    const { client, bucket } = this.getClientAndBucket();
+    await client.send(
+      new DeleteObjectCommand({
+        Bucket: bucket,
+        Key: key,
+      }),
+    );
   }
 }

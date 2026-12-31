@@ -42,8 +42,129 @@ export interface CreatePharmacyInput {
   documents: CreatePharmacyDocumentInput[];
 }
 
+export interface UserPharmacySummary {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  status: PharmacyStatusValue;
+  role: PharmacyRoleValue;
+}
+
+export interface PendingPharmacySummary {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  counterPhone: string;
+  status: PharmacyStatusValue;
+  createdAt: Date;
+}
+
+export interface PharmacyDossierRecord {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  counterPhone: string;
+  landmark: string;
+  latitude: number | null;
+  longitude: number | null;
+  pharmacistName: string;
+  onpcNumber: string;
+  status: PharmacyStatusValue;
+  createdAt: Date;
+  documents: Array<{
+    id: string;
+    type: PharmacyDocumentTypeValue;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    storageKey: string;
+    status: PharmacyDocumentStatusValue;
+  }>;
+}
+
+export interface UpdatePharmacyVerificationInput {
+  pharmacyId: string;
+  adminUserId: string;
+  nextStatus: PharmacyStatusValue;
+  auditAction: string;
+  auditMetadata?: Record<string, string | null>;
+}
+
+export type UpdatePharmacyVerificationResult =
+  | { kind: 'ok'; id: string; status: PharmacyStatusValue }
+  | { kind: 'not-found' }
+  | { kind: 'invalid-status' };
+
+export interface AdminPharmacyStats {
+  pendingCount: number;
+  activeCount: number;
+  suspendedCount: number;
+  recentPending: Array<{
+    id: string;
+    name: string;
+    city: string;
+    neighborhood: string;
+    status: PharmacyStatusValue;
+    createdAt: Date;
+  }>;
+}
+
+export interface AdminPharmaciesFilter {
+  search?: string;
+  status?: PharmacyStatusValue;
+  city?: string;
+  neighborhood?: string;
+}
+
+export interface AdminPharmaciesResult {
+  items: PendingPharmacySummary[];
+  cities: string[];
+  neighborhoods: string[];
+}
+
+export interface AdminPharmacyDetailRecord {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  landmark: string;
+  counterPhone: string;
+  pharmacistName: string;
+  onpcNumber: string;
+  status: PharmacyStatusValue;
+  createdAt: Date;
+  membersCount: number;
+  verifiedAt: Date | null;
+  suspendedAt: Date | null;
+  suspensionReasonCode: string | null;
+  suspensionCustomReason: string | null;
+}
+
 export interface PharmaciesRepository {
   createPharmacy(input: CreatePharmacyInput): Promise<CreatedPharmacyRecord>;
+  findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]>;
+  findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
+  findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
+  findAdminPharmacies(
+    filter: AdminPharmaciesFilter,
+  ): Promise<AdminPharmaciesResult>;
+  findPharmacyDossierById(id: string): Promise<PharmacyDossierRecord | null>;
+  findAdminPharmacyDetailById(
+    id: string,
+  ): Promise<AdminPharmacyDetailRecord | null>;
+  updatePharmacyVerificationStatus(
+    input: UpdatePharmacyVerificationInput,
+  ): Promise<UpdatePharmacyVerificationResult>;
+  updateAdminPharmacySuspension(input: {
+    pharmacyId: string;
+    adminUserId: string;
+    nextStatus: 'ACTIVE' | 'SUSPENDED';
+    auditAction: 'PHARMACY_SUSPENDED' | 'PHARMACY_REACTIVATED';
+    auditMetadata?: Record<string, string | null>;
+  }): Promise<UpdatePharmacyVerificationResult>;
 }
 
 export const PHARMACIES_REPOSITORY = Symbol('PHARMACIES_REPOSITORY');
@@ -141,6 +262,321 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         createdAt: pharmacy.createdAt,
         schedules,
         documents,
+      };
+    });
+  }
+
+  async findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]> {
+    const memberships = await this.prisma.db.orm.public.PharmacyMember.where({
+      userId,
+    })
+      .include('pharmacy')
+      .all();
+
+    return memberships.map((membership) => ({
+      id: membership.pharmacy.id,
+      name: membership.pharmacy.name,
+      city: membership.pharmacy.city,
+      neighborhood: membership.pharmacy.neighborhood,
+      status: membership.pharmacy.status as PharmacyStatusValue,
+      role: membership.role as PharmacyRoleValue,
+    }));
+  }
+
+  async findAdminPharmacyStats(): Promise<AdminPharmacyStats> {
+    const [pendingAgg, activeAgg, suspendedAgg, recentPending] =
+      await Promise.all([
+        this.prisma.db.orm.public.Pharmacy.where({
+          status: 'PENDING_VERIFICATION',
+        }).aggregate((agg) => ({ count: agg.count() })),
+        this.prisma.db.orm.public.Pharmacy.where({
+          status: 'ACTIVE',
+        }).aggregate((agg) => ({ count: agg.count() })),
+        this.prisma.db.orm.public.Pharmacy.where({
+          status: 'SUSPENDED',
+        }).aggregate((agg) => ({ count: agg.count() })),
+        this.prisma.db.orm.public.Pharmacy.where({
+          status: 'PENDING_VERIFICATION',
+        })
+          .orderBy((p) => p.createdAt.desc())
+          .limit(5)
+          .all(),
+      ]);
+
+    return {
+      pendingCount: pendingAgg.count,
+      activeCount: activeAgg.count,
+      suspendedCount: suspendedAgg.count,
+      recentPending: recentPending.map((pharmacy) => ({
+        id: pharmacy.id,
+        name: pharmacy.name,
+        city: pharmacy.city,
+        neighborhood: pharmacy.neighborhood,
+        status: pharmacy.status as PharmacyStatusValue,
+        createdAt: pharmacy.createdAt,
+      })),
+    };
+  }
+
+  async findPendingPharmacies(): Promise<PendingPharmacySummary[]> {
+    const pharmacies = await this.prisma.db.orm.public.Pharmacy.where((p) =>
+      p.status.in(['PENDING_VERIFICATION', 'ACTION_REQUIRED']),
+    )
+      .orderBy((p) => p.createdAt.desc())
+      .all();
+
+    return pharmacies.map((pharmacy) => ({
+      id: pharmacy.id,
+      name: pharmacy.name,
+      city: pharmacy.city,
+      neighborhood: pharmacy.neighborhood,
+      counterPhone: pharmacy.counterPhone,
+      status: pharmacy.status as PharmacyStatusValue,
+      createdAt: pharmacy.createdAt,
+    }));
+  }
+
+  async findAdminPharmacies(
+    filter: AdminPharmaciesFilter,
+  ): Promise<AdminPharmaciesResult> {
+    const allPharmacies = await this.prisma.db.orm.public.Pharmacy.where((p) =>
+      p.status.in(['ACTIVE', 'SUSPENDED']),
+    )
+      .orderBy((p) => p.createdAt.desc())
+      .all();
+
+    const cities = Array.from(new Set(allPharmacies.map((p) => p.city))).sort();
+    const neighborhoods = Array.from(
+      new Set(
+        allPharmacies
+          .filter((p) => !filter.city || p.city === filter.city)
+          .map((p) => p.neighborhood),
+      ),
+    ).sort();
+
+    const normalizedSearch = filter.search?.trim().toLowerCase() ?? '';
+
+    const filtered = allPharmacies.filter((pharmacy) => {
+      if (filter.status && pharmacy.status !== filter.status) {
+        return false;
+      }
+      if (filter.city && pharmacy.city !== filter.city) {
+        return false;
+      }
+      if (filter.neighborhood && pharmacy.neighborhood !== filter.neighborhood) {
+        return false;
+      }
+      if (normalizedSearch.length > 0) {
+        const haystack =
+          `${pharmacy.name} ${pharmacy.city} ${pharmacy.neighborhood} ${pharmacy.counterPhone}`.toLowerCase();
+        if (!haystack.includes(normalizedSearch)) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    return {
+      items: filtered.map((pharmacy) => ({
+        id: pharmacy.id,
+        name: pharmacy.name,
+        city: pharmacy.city,
+        neighborhood: pharmacy.neighborhood,
+        counterPhone: pharmacy.counterPhone,
+        status: pharmacy.status as PharmacyStatusValue,
+        createdAt: pharmacy.createdAt,
+      })),
+      cities,
+      neighborhoods,
+    };
+  }
+
+  async findPharmacyDossierById(
+    id: string,
+  ): Promise<PharmacyDossierRecord | null> {
+    const [pharmacy, documents] = await Promise.all([
+      this.prisma.db.orm.public.Pharmacy.where({ id }).first(),
+      this.prisma.db.orm.public.PharmacyDocument.where({
+        pharmacyId: id,
+      }).all(),
+    ]);
+
+    if (!pharmacy) {
+      return null;
+    }
+
+    return {
+      id: pharmacy.id,
+      name: pharmacy.name,
+      city: pharmacy.city,
+      neighborhood: pharmacy.neighborhood,
+      counterPhone: pharmacy.counterPhone,
+      landmark: pharmacy.landmark,
+      latitude: pharmacy.latitude,
+      longitude: pharmacy.longitude,
+      pharmacistName: pharmacy.pharmacistName,
+      onpcNumber: pharmacy.onpcNumber,
+      status: pharmacy.status as PharmacyStatusValue,
+      createdAt: pharmacy.createdAt,
+      documents: documents.map((doc) => ({
+        id: doc.id,
+        type: doc.type as PharmacyDocumentTypeValue,
+        fileName: doc.fileName,
+        mimeType: doc.mimeType,
+        sizeBytes: doc.sizeBytes,
+        storageKey: doc.storageKey,
+        status: doc.status as PharmacyDocumentStatusValue,
+      })),
+    };
+  }
+
+  async updatePharmacyVerificationStatus(
+    input: UpdatePharmacyVerificationInput,
+  ): Promise<UpdatePharmacyVerificationResult> {
+    return this.prisma.db.transaction(async (tx) => {
+      const pharmacy = await tx.orm.public.Pharmacy.where({
+        id: input.pharmacyId,
+      }).first();
+
+      if (!pharmacy) {
+        return { kind: 'not-found' };
+      }
+
+      if (
+        pharmacy.status !== 'PENDING_VERIFICATION' &&
+        pharmacy.status !== 'ACTION_REQUIRED'
+      ) {
+        return { kind: 'invalid-status' };
+      }
+
+      await tx.orm.public.Pharmacy.where({
+        id: input.pharmacyId,
+      }).updateFirst({
+        status: input.nextStatus,
+      });
+
+      if (input.nextStatus === 'ACTIVE') {
+        await tx.orm.public.PharmacyDocument.where({
+          pharmacyId: input.pharmacyId,
+        }).updateAll({
+          status: 'APPROVED',
+        });
+      }
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.adminUserId,
+        action: input.auditAction,
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: input.auditMetadata ?? {},
+      });
+
+      return {
+        kind: 'ok',
+        id: input.pharmacyId,
+        status: input.nextStatus,
+      };
+    });
+  }
+
+  async findAdminPharmacyDetailById(
+    id: string,
+  ): Promise<AdminPharmacyDetailRecord | null> {
+    const [pharmacy, membersAgg, auditLogs] = await Promise.all([
+      this.prisma.db.orm.public.Pharmacy.where({ id }).first(),
+      this.prisma.db.orm.public.PharmacyMember.where({
+        pharmacyId: id,
+      }).aggregate((agg) => ({ count: agg.count() })),
+      this.prisma.db.orm.public.AuditLog.where({
+        entityType: 'Pharmacy',
+        entityId: id,
+      })
+        .orderBy((a) => a.createdAt.desc())
+        .all(),
+    ]);
+
+    if (!pharmacy) {
+      return null;
+    }
+
+    const approvedLog = auditLogs.find((a) => a.action === 'PHARMACY_APPROVED');
+    const suspendedLog =
+      pharmacy.status === 'SUSPENDED'
+        ? auditLogs.find((a) => a.action === 'PHARMACY_SUSPENDED')
+        : undefined;
+    const suspensionMeta =
+      suspendedLog &&
+      typeof suspendedLog.metadata === 'object' &&
+      suspendedLog.metadata !== null &&
+      !Array.isArray(suspendedLog.metadata)
+        ? (suspendedLog.metadata as Record<string, unknown>)
+        : null;
+
+    return {
+      id: pharmacy.id,
+      name: pharmacy.name,
+      city: pharmacy.city,
+      neighborhood: pharmacy.neighborhood,
+      landmark: pharmacy.landmark,
+      counterPhone: pharmacy.counterPhone,
+      pharmacistName: pharmacy.pharmacistName,
+      onpcNumber: pharmacy.onpcNumber,
+      status: pharmacy.status as PharmacyStatusValue,
+      createdAt: pharmacy.createdAt,
+      membersCount: membersAgg.count,
+      verifiedAt: approvedLog?.createdAt ?? null,
+      suspendedAt: suspendedLog?.createdAt ?? null,
+      suspensionReasonCode:
+        typeof suspensionMeta?.reasonCode === 'string'
+          ? suspensionMeta.reasonCode
+          : null,
+      suspensionCustomReason:
+        typeof suspensionMeta?.customReason === 'string'
+          ? suspensionMeta.customReason
+          : null,
+    };
+  }
+
+  async updateAdminPharmacySuspension(input: {
+    pharmacyId: string;
+    adminUserId: string;
+    nextStatus: 'ACTIVE' | 'SUSPENDED';
+    auditAction: 'PHARMACY_SUSPENDED' | 'PHARMACY_REACTIVATED';
+    auditMetadata?: Record<string, string | null>;
+  }): Promise<UpdatePharmacyVerificationResult> {
+    return this.prisma.db.transaction(async (tx) => {
+      const pharmacy = await tx.orm.public.Pharmacy.where({
+        id: input.pharmacyId,
+      }).first();
+
+      if (!pharmacy) {
+        return { kind: 'not-found' };
+      }
+
+      const expectedCurrent =
+        input.nextStatus === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+      if (pharmacy.status !== expectedCurrent) {
+        return { kind: 'invalid-status' };
+      }
+
+      await tx.orm.public.Pharmacy.where({
+        id: input.pharmacyId,
+      }).updateFirst({
+        status: input.nextStatus,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.adminUserId,
+        action: input.auditAction,
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: input.auditMetadata ?? {},
+      });
+
+      return {
+        kind: 'ok',
+        id: input.pharmacyId,
+        status: input.nextStatus as PharmacyStatusValue,
       };
     });
   }

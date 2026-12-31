@@ -23,7 +23,12 @@ export interface ObjectStorage {
   createPresignedUpload(
     input: PresignedUploadRequest,
   ): Promise<PresignedUploadResult>;
+  createPresignedDownload(
+    key: string,
+    expiresInSeconds?: number,
+  ): Promise<string>;
   inspectObject(key: string): Promise<InspectedObject>;
+  deleteObject(key: string): Promise<void>;
 }
 
 export const OBJECT_STORAGE = Symbol('OBJECT_STORAGE');
