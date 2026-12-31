@@ -1,5 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import * as argon2 from 'argon2';
 import {
   AUTH_REPOSITORY,
@@ -7,6 +12,7 @@ import {
   type AuthenticatedUser,
 } from './auth.repository.js';
 import type { LoginDto } from './dto/login.dto.js';
+import type { RegisterDto } from './dto/register.dto.js';
 
 export const SESSION_COOKIE = 'merime_session';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -32,6 +38,45 @@ export class AuthService {
     if (!account || !passwordMatches) {
       throw new UnauthorizedException('Identifiants invalides.');
     }
+
+    const token = randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+    await this.authRepository.createSession(
+      account.id,
+      this.hashToken(token),
+      expiresAt,
+    );
+
+    return {
+      user: {
+        id: account.id,
+        name: account.name,
+        phone: account.phone,
+        platformRole: account.platformRole,
+      },
+      token,
+      expiresAt,
+    };
+  }
+
+  async register(input: RegisterDto): Promise<LoginResult> {
+    const existing = await this.authRepository.findAccountByPhone(input.phone);
+    if (existing) {
+      throw new ConflictException({
+        code: 'PHONE_ALREADY_EXISTS',
+        message: 'Ce numéro de téléphone est déjà associé à un compte.',
+        details: {},
+      });
+    }
+
+    const passwordHash = await argon2.hash(input.password);
+    const account = await this.authRepository.createAccount({
+      name: input.name,
+      phone: input.phone,
+      city: input.city,
+      neighborhood: input.neighborhood,
+      passwordHash,
+    });
 
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + SESSION_TTL_MS);

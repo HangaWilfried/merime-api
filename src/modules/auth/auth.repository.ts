@@ -23,8 +23,17 @@ export interface AuthSession {
   expiresAt: Date;
 }
 
+export interface CreateAccountInput {
+  name: string;
+  phone: string;
+  city: string;
+  neighborhood: string;
+  passwordHash: string;
+}
+
 export interface AuthRepository {
   findAccountByPhone(phone: string): Promise<AuthAccount | null>;
+  createAccount(input: CreateAccountInput): Promise<AuthAccount>;
   createSession(userId: string, tokenHash: string, expiresAt: Date): Promise<void>;
   findSession(tokenHash: string): Promise<AuthSession | null>;
   deleteSession(tokenHash: string): Promise<void>;
@@ -47,6 +56,25 @@ export class PrismaAuthRepository implements AuthRepository {
           platformRole: user.platformRole,
         }
       : null;
+  }
+
+  async createAccount(input: CreateAccountInput): Promise<AuthAccount> {
+    const user = await this.prisma.db.orm.public.User.create({
+      name: input.name,
+      phone: input.phone,
+      city: input.city,
+      neighborhood: input.neighborhood,
+      passwordHash: input.passwordHash,
+      platformRole: 'USER',
+    });
+
+    return {
+      id: user.id,
+      name: user.name,
+      phone: user.phone,
+      passwordHash: user.passwordHash,
+      platformRole: user.platformRole,
+    };
   }
 
   async createSession(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {

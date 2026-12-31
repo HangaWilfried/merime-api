@@ -48,6 +48,13 @@ describe('AdminController', () => {
 
     const authRepository: AuthRepository = {
       findAccountByPhone: vi.fn(async () => null),
+      createAccount: vi.fn(async () => ({
+        id: '00000000-0000-4000-8000-000000000099',
+        name: 'Patient',
+        phone: '+237690000000',
+        passwordHash: 'hash',
+        platformRole: 'USER' as const,
+      })),
       createSession: vi.fn(async () => undefined),
       findSession: vi.fn(async () => currentSession),
       deleteSession: vi.fn(async () => undefined),

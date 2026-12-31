@@ -46,6 +46,16 @@ describe('AuthController', () => {
 
     const repository: AuthRepository = {
       findAccountByPhone: vi.fn(async (phone) => (phone === account.phone ? account : null)),
+      createAccount: vi.fn(async (input) => {
+        account = {
+          id: '00000000-0000-4000-8000-000000000099',
+          name: input.name,
+          phone: input.phone,
+          passwordHash: input.passwordHash,
+          platformRole: 'USER',
+        };
+        return account;
+      }),
       createSession: vi.fn(async (userId, newTokenHash, expiresAt) => {
         tokenHash = newTokenHash;
         session = {

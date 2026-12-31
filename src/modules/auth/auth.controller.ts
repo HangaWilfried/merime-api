@@ -10,7 +10,9 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiConflictResponse,
   ApiCookieAuth,
+  ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -23,6 +25,7 @@ import { AuthSessionGuard, type AuthenticatedRequest } from './auth-session.guar
 import { AuthLoginResponseDto } from './dto/auth-login-response.dto.js';
 import { AuthUserDto } from './dto/auth-user.dto.js';
 import { LoginDto } from './dto/login.dto.js';
+import { RegisterDto } from './dto/register.dto.js';
 
 function getSessionPreparationUrl(): string {
   const redirectUrl = process.env.FRONTEND_SESSION_REDIRECT_URL;
@@ -51,6 +54,28 @@ export class AuthController {
   private readonly sessionPreparationUrl = getSessionPreparationUrl();
 
   constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  @HttpCode(HttpStatus.CREATED)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @ApiOperation({ summary: 'Créer un compte patient et ouvrir une session' })
+  @ApiCreatedResponse({ type: AuthLoginResponseDto })
+  @ApiConflictResponse({ description: 'Numéro de téléphone déjà enregistré' })
+  async register(
+    @Body() payload: RegisterDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AuthLoginResponseDto> {
+    const result = await this.authService.register(payload);
+    response.cookie(SESSION_COOKIE, result.token, {
+      ...cookieOptions,
+      expires: result.expiresAt,
+      maxAge: SESSION_TTL_MS,
+    });
+    return {
+      user: result.user,
+      redirectUrl: this.sessionPreparationUrl,
+    };
+  }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
