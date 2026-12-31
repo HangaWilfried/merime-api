@@ -174,20 +174,34 @@ describe('AdminController', () => {
       ),
     };
 
+    const existingMedicine = {
+      id: '00000000-0000-4000-8000-000000000201',
+      brandName: 'Clamoxyl',
+      dci: 'Amoxicilline',
+      dosage: '500 mg',
+      form: 'Gélule',
+      laboratory: 'GSK',
+      packaging: 'Boîte de 12',
+      requiresPrescription: true,
+      createdAt: new Date('2026-12-30T20:00:00.000Z'),
+    };
+
     const catalogRepository: CatalogRepository = {
-      findMedicines: vi.fn(async () => [
-        {
-          id: '00000000-0000-4000-8000-000000000201',
-          brandName: 'Clamoxyl',
-          dci: 'Amoxicilline',
-          dosage: '500 mg',
-          form: 'Gélule',
-          laboratory: 'GSK',
-          packaging: 'Boîte de 12',
-          requiresPrescription: true,
-          createdAt: new Date('2026-12-30T20:00:00.000Z'),
-        },
-      ]),
+      findMedicines: vi.fn(async () => [existingMedicine]),
+      findPotentialDuplicate: vi.fn(async (input) =>
+        input.brandName.toLowerCase() === 'clamoxyl' ? existingMedicine : null,
+      ),
+      createMedicine: vi.fn(async (input) => ({
+        id: '00000000-0000-4000-8000-000000000202',
+        brandName: input.brandName,
+        dci: input.dci,
+        dosage: input.dosage,
+        form: input.form,
+        laboratory: input.laboratory,
+        packaging: input.packaging,
+        requiresPrescription: input.requiresPrescription,
+        createdAt: new Date('2026-12-31T01:00:00.000Z'),
+      })),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -408,5 +422,54 @@ describe('AdminController', () => {
       .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
       .expect(200);
     expect(reactivateRes.body.status).toBe(PharmacyStatusValue.ACTIVE);
+  });
+
+  it('creates a catalog medicine and detects potential duplicates unless forced', async () => {
+    const createdRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        brandName: 'Doliprane',
+        dci: 'Paracétamol',
+        dosage: '1000 mg',
+        form: 'Comprimé',
+        laboratory: 'Sanofi',
+        packaging: 'Boîte de 8',
+        requiresPrescription: false,
+      })
+      .expect(201);
+    expect(createdRes.body.brandName).toBe('Doliprane');
+
+    const duplicateRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        brandName: 'Clamoxyl',
+        dci: 'Amoxicilline',
+        dosage: '500 mg',
+        form: 'Gélule',
+        laboratory: 'GSK',
+        packaging: 'Boîte de 12',
+        requiresPrescription: true,
+      })
+      .expect(409);
+    expect(duplicateRes.body.code).toBe('CATALOG_DUPLICATE_MEDICINE');
+    expect(duplicateRes.body.details.duplicate.brandName).toBe('Clamoxyl');
+
+    const forcedRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        brandName: 'Clamoxyl',
+        dci: 'Amoxicilline',
+        dosage: '500 mg',
+        form: 'Gélule',
+        laboratory: 'GSK',
+        packaging: 'Boîte de 12',
+        requiresPrescription: true,
+        force: true,
+      })
+      .expect(201);
+    expect(forcedRes.body.brandName).toBe('Clamoxyl');
   });
 });

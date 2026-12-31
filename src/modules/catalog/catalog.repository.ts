@@ -18,8 +18,26 @@ export interface CatalogListFilter {
   prescription?: 'all' | 'rx' | 'otc';
 }
 
+export interface CreateMedicineInput {
+  adminUserId: string;
+  brandName: string;
+  dci: string;
+  dosage: string;
+  form: string;
+  laboratory: string;
+  packaging: string;
+  requiresPrescription: boolean;
+}
+
 export interface CatalogRepository {
   findMedicines(filter: CatalogListFilter): Promise<MedicineRecord[]>;
+  findPotentialDuplicate(input: {
+    brandName: string;
+    dci: string;
+    dosage: string;
+    form: string;
+  }): Promise<MedicineRecord | null>;
+  createMedicine(input: CreateMedicineInput): Promise<MedicineRecord>;
 }
 
 export const CATALOG_REPOSITORY = Symbol('CATALOG_REPOSITORY');
@@ -63,5 +81,79 @@ export class PrismaCatalogRepository implements CatalogRepository {
         requiresPrescription: medicine.requiresPrescription,
         createdAt: medicine.createdAt,
       }));
+  }
+
+  async findPotentialDuplicate(input: {
+    brandName: string;
+    dci: string;
+    dosage: string;
+    form: string;
+  }): Promise<MedicineRecord | null> {
+    const allMedicines = await this.prisma.db.orm.public.Medicine.all();
+    const targetBrand = input.brandName.trim().toLowerCase();
+    const targetDci = input.dci.trim().toLowerCase();
+    const targetDosage = input.dosage.trim().toLowerCase();
+    const targetForm = input.form.trim().toLowerCase();
+
+    const match = allMedicines.find((medicine) => {
+      const sameDosage = medicine.dosage.trim().toLowerCase() === targetDosage;
+      const sameBrand = medicine.brandName.trim().toLowerCase() === targetBrand;
+      const sameDci = medicine.dci.trim().toLowerCase() === targetDci;
+      const sameForm = medicine.form.trim().toLowerCase() === targetForm;
+      return (sameBrand && sameDosage) || (sameDci && sameDosage && sameForm);
+    });
+
+    if (!match) {
+      return null;
+    }
+
+    return {
+      id: match.id,
+      brandName: match.brandName,
+      dci: match.dci,
+      dosage: match.dosage,
+      form: match.form,
+      laboratory: match.laboratory,
+      packaging: match.packaging,
+      requiresPrescription: match.requiresPrescription,
+      createdAt: match.createdAt,
+    };
+  }
+
+  async createMedicine(input: CreateMedicineInput): Promise<MedicineRecord> {
+    return this.prisma.db.transaction(async (tx) => {
+      const medicine = await tx.orm.public.Medicine.create({
+        brandName: input.brandName.trim(),
+        dci: input.dci.trim(),
+        dosage: input.dosage.trim(),
+        form: input.form.trim(),
+        laboratory: input.laboratory.trim(),
+        packaging: input.packaging.trim(),
+        requiresPrescription: input.requiresPrescription,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.adminUserId,
+        action: 'MEDICINE_CREATED',
+        entityType: 'Medicine',
+        entityId: medicine.id,
+        metadata: {
+          brandName: medicine.brandName,
+          dci: medicine.dci,
+        },
+      });
+
+      return {
+        id: medicine.id,
+        brandName: medicine.brandName,
+        dci: medicine.dci,
+        dosage: medicine.dosage,
+        form: medicine.form,
+        laboratory: medicine.laboratory,
+        packaging: medicine.packaging,
+        requiresPrescription: medicine.requiresPrescription,
+        createdAt: medicine.createdAt,
+      };
+    });
   }
 }

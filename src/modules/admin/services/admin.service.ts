@@ -2,8 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { CatalogService } from '../../catalog/catalog.service.js';
 import { PharmaciesService } from '../../pharmacies/services/pharmacies.service.js';
 import type {
+  AdminCatalogItemDto,
   AdminCatalogListResponseDto,
   AdminCatalogQueryDto,
+  AdminCreateMedicineDto,
 } from '../dto/admin-catalog.dto.js';
 import type {
   AdminDailyCountDto,
@@ -157,6 +159,35 @@ export class AdminService {
         requiresPrescription: medicine.requiresPrescription,
         createdAt: medicine.createdAt.toISOString(),
       })),
+    };
+  }
+
+  async createCatalogMedicine(
+    adminUserId: string,
+    payload: AdminCreateMedicineDto,
+  ): Promise<AdminCatalogItemDto> {
+    const medicine = await this.catalogService.createMedicine({
+      adminUserId,
+      brandName: payload.brandName,
+      dci: payload.dci,
+      dosage: payload.dosage,
+      form: payload.form,
+      laboratory: payload.laboratory,
+      packaging: payload.packaging,
+      requiresPrescription: payload.requiresPrescription,
+      force: payload.force,
+    });
+
+    return {
+      id: medicine.id,
+      brandName: medicine.brandName,
+      dci: medicine.dci,
+      dosage: medicine.dosage,
+      form: medicine.form,
+      laboratory: medicine.laboratory,
+      packaging: medicine.packaging,
+      requiresPrescription: medicine.requiresPrescription,
+      createdAt: medicine.createdAt.toISOString(),
     };
   }
 

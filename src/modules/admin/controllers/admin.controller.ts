@@ -14,6 +14,7 @@ import {
 import {
   ApiConflictResponse,
   ApiCookieAuth,
+  ApiCreatedResponse,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -26,8 +27,10 @@ import {
   type AuthenticatedRequest,
 } from '../../auth/auth-session.guard.js';
 import {
+  AdminCatalogItemDto,
   AdminCatalogListResponseDto,
   AdminCatalogQueryDto,
+  AdminCreateMedicineDto,
 } from '../dto/admin-catalog.dto.js';
 import { AdminDashboardDto } from '../dto/admin-dashboard.dto.js';
 import { AdminPendingPharmaciesResponseDto } from '../dto/admin-pending-pharmacies.dto.js';
@@ -162,6 +165,22 @@ export class AdminController {
     @Query() query: AdminCatalogQueryDto,
   ): Promise<AdminCatalogListResponseDto> {
     return this.adminService.listCatalog(query);
+  }
+
+  @Post('catalog')
+  @ApiOperation({ summary: 'Ajouter un médicament au catalogue central' })
+  @ApiCreatedResponse({ type: AdminCatalogItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiConflictResponse({ description: 'Doublon potentiel détecté' })
+  createCatalogMedicine(
+    @Req() request: AuthenticatedRequest,
+    @Body() payload: AdminCreateMedicineDto,
+  ): Promise<AdminCatalogItemDto> {
+    return this.adminService.createCatalogMedicine(
+      request.authenticatedUser.id,
+      payload,
+    );
   }
 
   @Get('pharmacies/:id/detail')
