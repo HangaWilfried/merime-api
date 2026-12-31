@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'5d173a2c7f49b529243d11154e0cf515606d14f407db61d06256c47b96a4fe61'>;
+  StorageHashBase<'cadf7e46e2a276f980ebbb51478ea13b81df1a4bcdcf5d35ca56448c807da7c2'>;
 export type ExecutionHash =
-  ExecutionHashBase<'6dbd53bd4b0c29f9a4025353166bb43266a3b08560fc723b4861ab9088e182aa'>;
+  ExecutionHashBase<'af71fb71796b44293e7ee96d90b8e428db6e8629142d628ebe7b984aa67297b1'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -293,6 +293,54 @@ type ParameterizedOutputTypeFunctions = PgParameterizedOutputTypes;
 type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
+      readonly Pharmacy: {
+        readonly status: {
+          readonly output:
+            'PENDING_VERIFICATION' | 'ACTION_REQUIRED' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
+          readonly input:
+            'PENDING_VERIFICATION' | 'ACTION_REQUIRED' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
+        };
+      };
+      readonly PharmacyDocument: {
+        readonly status: {
+          readonly output: 'PENDING' | 'APPROVED' | 'REJECTED';
+          readonly input: 'PENDING' | 'APPROVED' | 'REJECTED';
+        };
+        readonly type: {
+          readonly output:
+            | 'EXERCISE_AUTHORIZATION'
+            | 'ONPC_ATTESTATION'
+            | 'PROFESSIONAL_INSURANCE'
+            | 'ONPC_RECEIPT'
+            | 'OPENING_CONFORMITY'
+            | 'RCCM_NIU';
+          readonly input:
+            | 'EXERCISE_AUTHORIZATION'
+            | 'ONPC_ATTESTATION'
+            | 'PROFESSIONAL_INSURANCE'
+            | 'ONPC_RECEIPT'
+            | 'OPENING_CONFORMITY'
+            | 'RCCM_NIU';
+        };
+      };
+      readonly PharmacyMember: {
+        readonly role: {
+          readonly output: 'OWNER' | 'PHARMACIST' | 'STAFF';
+          readonly input: 'OWNER' | 'PHARMACIST' | 'STAFF';
+        };
+      };
+      readonly PharmacySchedule: {
+        readonly dayOfWeek: {
+          readonly output:
+            'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+          readonly input:
+            'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+        };
+        readonly type: {
+          readonly output: 'REGULAR' | 'GUARD';
+          readonly input: 'REGULAR' | 'GUARD';
+        };
+      };
       readonly User: {
         readonly platformRole: {
           readonly output: 'USER' | 'ADMIN';
@@ -320,6 +368,51 @@ export type FieldInputTypes = FieldTypesFromDomain<
 >;
 type ColumnTypeOverrides = {
   readonly public: {
+    readonly pharmacies: {
+      readonly status: {
+        readonly output:
+          'PENDING_VERIFICATION' | 'ACTION_REQUIRED' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
+        readonly input:
+          'PENDING_VERIFICATION' | 'ACTION_REQUIRED' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
+      };
+    };
+    readonly pharmacy_documents: {
+      readonly status: {
+        readonly output: 'PENDING' | 'APPROVED' | 'REJECTED';
+        readonly input: 'PENDING' | 'APPROVED' | 'REJECTED';
+      };
+      readonly type: {
+        readonly output:
+          | 'EXERCISE_AUTHORIZATION'
+          | 'ONPC_ATTESTATION'
+          | 'PROFESSIONAL_INSURANCE'
+          | 'ONPC_RECEIPT'
+          | 'OPENING_CONFORMITY'
+          | 'RCCM_NIU';
+        readonly input:
+          | 'EXERCISE_AUTHORIZATION'
+          | 'ONPC_ATTESTATION'
+          | 'PROFESSIONAL_INSURANCE'
+          | 'ONPC_RECEIPT'
+          | 'OPENING_CONFORMITY'
+          | 'RCCM_NIU';
+      };
+    };
+    readonly pharmacy_members: {
+      readonly role: {
+        readonly output: 'OWNER' | 'PHARMACIST' | 'STAFF';
+        readonly input: 'OWNER' | 'PHARMACIST' | 'STAFF';
+      };
+    };
+    readonly pharmacy_schedules: {
+      readonly dayOfWeek: {
+        readonly output:
+          'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+        readonly input:
+          'MONDAY' | 'TUESDAY' | 'WEDNESDAY' | 'THURSDAY' | 'FRIDAY' | 'SATURDAY' | 'SUNDAY';
+      };
+      readonly type: { readonly output: 'REGULAR' | 'GUARD'; readonly input: 'REGULAR' | 'GUARD' };
+    };
     readonly users: {
       readonly platformRole: {
         readonly output: 'USER' | 'ADMIN';
@@ -344,6 +437,17 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 >;
 
 export namespace Models {
+  export type public_AuditLog = {
+    action: FieldOutputTypes['public']['AuditLog']['action'];
+    actorId: FieldOutputTypes['public']['AuditLog']['actorId'];
+    createdAt: FieldOutputTypes['public']['AuditLog']['createdAt'];
+    entityId: FieldOutputTypes['public']['AuditLog']['entityId'];
+    entityType: FieldOutputTypes['public']['AuditLog']['entityType'];
+    id: FieldOutputTypes['public']['AuditLog']['id'];
+    metadata: FieldOutputTypes['public']['AuditLog']['metadata'];
+    actor: public_User | null;
+    readonly [RelationKeys]?: 'actor';
+  };
   export type public_AuthSession = {
     createdAt: FieldOutputTypes['public']['AuthSession']['createdAt'];
     expiresAt: FieldOutputTypes['public']['AuthSession']['expiresAt'];
@@ -353,7 +457,75 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'user';
   };
+  export type public_Medicine = {
+    brandName: FieldOutputTypes['public']['Medicine']['brandName'];
+    createdAt: FieldOutputTypes['public']['Medicine']['createdAt'];
+    dci: FieldOutputTypes['public']['Medicine']['dci'];
+    dosage: FieldOutputTypes['public']['Medicine']['dosage'];
+    form: FieldOutputTypes['public']['Medicine']['form'];
+    id: FieldOutputTypes['public']['Medicine']['id'];
+    isActive: FieldOutputTypes['public']['Medicine']['isActive'];
+    laboratory: FieldOutputTypes['public']['Medicine']['laboratory'];
+    packaging: FieldOutputTypes['public']['Medicine']['packaging'];
+    requiresPrescription: FieldOutputTypes['public']['Medicine']['requiresPrescription'];
+    updatedAt: FieldOutputTypes['public']['Medicine']['updatedAt'];
+    readonly [RelationKeys]?: never;
+  };
+  export type public_Pharmacy = {
+    city: FieldOutputTypes['public']['Pharmacy']['city'];
+    counterPhone: FieldOutputTypes['public']['Pharmacy']['counterPhone'];
+    createdAt: FieldOutputTypes['public']['Pharmacy']['createdAt'];
+    id: FieldOutputTypes['public']['Pharmacy']['id'];
+    landmark: FieldOutputTypes['public']['Pharmacy']['landmark'];
+    latitude: FieldOutputTypes['public']['Pharmacy']['latitude'];
+    longitude: FieldOutputTypes['public']['Pharmacy']['longitude'];
+    name: FieldOutputTypes['public']['Pharmacy']['name'];
+    neighborhood: FieldOutputTypes['public']['Pharmacy']['neighborhood'];
+    onpcNumber: FieldOutputTypes['public']['Pharmacy']['onpcNumber'];
+    pharmacistName: FieldOutputTypes['public']['Pharmacy']['pharmacistName'];
+    status: FieldOutputTypes['public']['Pharmacy']['status'];
+    updatedAt: FieldOutputTypes['public']['Pharmacy']['updatedAt'];
+    documents: public_PharmacyDocument[];
+    members: public_PharmacyMember[];
+    schedules: public_PharmacySchedule[];
+    readonly [RelationKeys]?: 'documents' | 'members' | 'schedules';
+  };
+  export type public_PharmacyDocument = {
+    createdAt: FieldOutputTypes['public']['PharmacyDocument']['createdAt'];
+    fileName: FieldOutputTypes['public']['PharmacyDocument']['fileName'];
+    id: FieldOutputTypes['public']['PharmacyDocument']['id'];
+    mimeType: FieldOutputTypes['public']['PharmacyDocument']['mimeType'];
+    pharmacyId: FieldOutputTypes['public']['PharmacyDocument']['pharmacyId'];
+    sizeBytes: FieldOutputTypes['public']['PharmacyDocument']['sizeBytes'];
+    status: FieldOutputTypes['public']['PharmacyDocument']['status'];
+    storageKey: FieldOutputTypes['public']['PharmacyDocument']['storageKey'];
+    type: FieldOutputTypes['public']['PharmacyDocument']['type'];
+    pharmacy: public_Pharmacy;
+    readonly [RelationKeys]?: 'pharmacy';
+  };
+  export type public_PharmacyMember = {
+    createdAt: FieldOutputTypes['public']['PharmacyMember']['createdAt'];
+    id: FieldOutputTypes['public']['PharmacyMember']['id'];
+    pharmacyId: FieldOutputTypes['public']['PharmacyMember']['pharmacyId'];
+    role: FieldOutputTypes['public']['PharmacyMember']['role'];
+    userId: FieldOutputTypes['public']['PharmacyMember']['userId'];
+    pharmacy: public_Pharmacy;
+    user: public_User;
+    readonly [RelationKeys]?: 'pharmacy' | 'user';
+  };
+  export type public_PharmacySchedule = {
+    closeTime: FieldOutputTypes['public']['PharmacySchedule']['closeTime'];
+    createdAt: FieldOutputTypes['public']['PharmacySchedule']['createdAt'];
+    dayOfWeek: FieldOutputTypes['public']['PharmacySchedule']['dayOfWeek'];
+    id: FieldOutputTypes['public']['PharmacySchedule']['id'];
+    openTime: FieldOutputTypes['public']['PharmacySchedule']['openTime'];
+    pharmacyId: FieldOutputTypes['public']['PharmacySchedule']['pharmacyId'];
+    type: FieldOutputTypes['public']['PharmacySchedule']['type'];
+    pharmacy: public_Pharmacy;
+    readonly [RelationKeys]?: 'pharmacy';
+  };
   export type public_User = {
+    avatarStorageKey: FieldOutputTypes['public']['User']['avatarStorageKey'];
     city: FieldOutputTypes['public']['User']['city'];
     createdAt: FieldOutputTypes['public']['User']['createdAt'];
     email: FieldOutputTypes['public']['User']['email'];
@@ -364,14 +536,22 @@ export namespace Models {
     phone: FieldOutputTypes['public']['User']['phone'];
     platformRole: FieldOutputTypes['public']['User']['platformRole'];
     updatedAt: FieldOutputTypes['public']['User']['updatedAt'];
+    auditLogs: public_AuditLog[];
+    memberships: public_PharmacyMember[];
     sessions: public_AuthSession[];
-    readonly [RelationKeys]?: 'sessions';
+    readonly [RelationKeys]?: 'auditLogs' | 'memberships' | 'sessions';
   };
 }
 
 export declare const models: {
   public: {
+    AuditLog: Models.public_AuditLog;
     AuthSession: Models.public_AuthSession;
+    Medicine: Models.public_Medicine;
+    Pharmacy: Models.public_Pharmacy;
+    PharmacyDocument: Models.public_PharmacyDocument;
+    PharmacyMember: Models.public_PharmacyMember;
+    PharmacySchedule: Models.public_PharmacySchedule;
     User: Models.public_User;
   };
 };
@@ -394,6 +574,82 @@ type ContractBase = Omit<
         readonly kind: 'postgres-schema';
         readonly entries: {
           readonly table: {
+            readonly audit_logs: {
+              columns: {
+                readonly action: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly actorId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly entityId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly entityType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly metadata: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'audit_logs_actorId_idx';
+                  readonly columns: readonly ['actorId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'audit_logs_entityType_entityId_idx';
+                  readonly columns: readonly ['entityType', 'entityId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'audit_logs';
+                    readonly columns: readonly ['actorId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly auth_sessions: {
               columns: {
                 readonly createdAt: {
@@ -464,8 +720,469 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly medicines: {
+              columns: {
+                readonly brandName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly dci: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly dosage: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly form: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly isActive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
+                  readonly many: false;
+                };
+                readonly laboratory: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly packaging: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly requiresPrescription: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'medicines_brandName_idx';
+                  readonly columns: readonly ['brandName'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'medicines_dci_idx';
+                  readonly columns: readonly ['dci'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'medicines_requiresPrescription_idx';
+                  readonly columns: readonly ['requiresPrescription'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
+            readonly pharmacies: {
+              columns: {
+                readonly city: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly counterPhone: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly landmark: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly latitude: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly longitude: {
+                  readonly dataType: 'pg/float8';
+                  readonly codecId: 'pg/float8@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly name: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly neighborhood: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly onpcNumber: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly pharmacistName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/enum@1', 'PENDING_VERIFICATION'>;
+                  };
+                  readonly typeParams: { readonly typeName: 'PharmacyStatus' };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'pharmacies_city_neighborhood_idx';
+                  readonly columns: readonly ['city', 'neighborhood'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'pharmacies_onpcNumber_key';
+                  readonly columns: readonly ['onpcNumber'];
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'pharmacies_status_idx';
+                  readonly columns: readonly ['status'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
+            };
+            readonly pharmacy_documents: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly fileName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly mimeType: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly pharmacyId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly sizeBytes: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/enum@1', 'PENDING'>;
+                  };
+                  readonly typeParams: { readonly typeName: 'PharmacyDocumentStatus' };
+                  readonly many: false;
+                };
+                readonly storageKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly typeName: 'PharmacyDocumentType' };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'pharmacy_documents_pharmacyId_idx';
+                  readonly columns: readonly ['pharmacyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'pharmacy_documents_pharmacyId_type_key';
+                  readonly columns: readonly ['pharmacyId', 'type'];
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacy_documents';
+                    readonly columns: readonly ['pharmacyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly pharmacy_members: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly pharmacyId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly role: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly typeName: 'PharmacyRole' };
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'pharmacy_members_pharmacyId_userId_key';
+                  readonly columns: readonly ['pharmacyId', 'userId'];
+                  readonly unique: true;
+                },
+                {
+                  readonly name: 'pharmacy_members_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacy_members';
+                    readonly columns: readonly ['pharmacyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacy_members';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly pharmacy_schedules: {
+              columns: {
+                readonly closeTime: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly dayOfWeek: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly typeName: 'DayOfWeek' };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly openTime: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly pharmacyId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly typeName: 'ScheduleType' };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'pharmacy_schedules_pharmacyId_type_idx';
+                  readonly columns: readonly ['pharmacyId', 'type'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacy_schedules';
+                    readonly columns: readonly ['pharmacyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly users: {
               columns: {
+                readonly avatarStorageKey: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly city: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -548,9 +1265,54 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
+            readonly DayOfWeek: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'MONDAY',
+                'TUESDAY',
+                'WEDNESDAY',
+                'THURSDAY',
+                'FRIDAY',
+                'SATURDAY',
+                'SUNDAY',
+              ];
+            };
+            readonly PharmacyDocumentStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['PENDING', 'APPROVED', 'REJECTED'];
+            };
+            readonly PharmacyDocumentType: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'EXERCISE_AUTHORIZATION',
+                'ONPC_ATTESTATION',
+                'PROFESSIONAL_INSURANCE',
+                'ONPC_RECEIPT',
+                'OPENING_CONFORMITY',
+                'RCCM_NIU',
+              ];
+            };
+            readonly PharmacyRole: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['OWNER', 'PHARMACIST', 'STAFF'];
+            };
+            readonly PharmacyStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'PENDING_VERIFICATION',
+                'ACTION_REQUIRED',
+                'ACTIVE',
+                'REJECTED',
+                'SUSPENDED',
+              ];
+            };
             readonly PlatformRole: {
               readonly kind: 'valueSet';
               readonly values: readonly ['USER', 'ADMIN'];
+            };
+            readonly ScheduleType: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['REGULAR', 'GUARD'];
             };
           };
         };
@@ -563,9 +1325,24 @@ type ContractBase = Omit<
   readonly target: 'postgres';
   readonly targetFamily: 'sql';
   readonly roots: {
+    readonly audit_logs: { readonly namespace: 'public' & NamespaceId; readonly model: 'AuditLog' };
     readonly auth_sessions: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AuthSession';
+    };
+    readonly medicines: { readonly namespace: 'public' & NamespaceId; readonly model: 'Medicine' };
+    readonly pharmacies: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pharmacy' };
+    readonly pharmacy_documents: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PharmacyDocument';
+    };
+    readonly pharmacy_members: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PharmacyMember';
+    };
+    readonly pharmacy_schedules: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PharmacySchedule';
     };
     readonly users: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
   };
@@ -573,6 +1350,66 @@ type ContractBase = Omit<
     readonly namespaces: {
       readonly public: {
         readonly models: {
+          readonly AuditLog: {
+            readonly fields: {
+              readonly action: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly actorId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly entityId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly entityType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly metadata: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'audit_logs';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly action: { readonly column: 'action' };
+                readonly actorId: { readonly column: 'actorId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly entityId: { readonly column: 'entityId' };
+                readonly entityType: { readonly column: 'entityType' };
+                readonly id: { readonly column: 'id' };
+                readonly metadata: { readonly column: 'metadata' };
+              };
+            };
+          };
           readonly AuthSession: {
             readonly fields: {
               readonly createdAt: {
@@ -627,8 +1464,426 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly Medicine: {
+            readonly fields: {
+              readonly brandName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly dci: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly dosage: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly form: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly isActive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly laboratory: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly packaging: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly requiresPrescription: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'medicines';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly brandName: { readonly column: 'brandName' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly dci: { readonly column: 'dci' };
+                readonly dosage: { readonly column: 'dosage' };
+                readonly form: { readonly column: 'form' };
+                readonly id: { readonly column: 'id' };
+                readonly isActive: { readonly column: 'isActive' };
+                readonly laboratory: { readonly column: 'laboratory' };
+                readonly packaging: { readonly column: 'packaging' };
+                readonly requiresPrescription: { readonly column: 'requiresPrescription' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly Pharmacy: {
+            readonly fields: {
+              readonly city: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly counterPhone: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly landmark: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly latitude: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly longitude: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/float8@1' };
+              };
+              readonly name: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly neighborhood: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly onpcNumber: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly pharmacistName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'PharmacyStatus' };
+                };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly documents: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PharmacyDocument';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['pharmacyId'];
+                };
+              };
+              readonly members: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PharmacyMember';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['pharmacyId'];
+                };
+              };
+              readonly schedules: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PharmacySchedule';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['pharmacyId'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'pharmacies';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly city: { readonly column: 'city' };
+                readonly counterPhone: { readonly column: 'counterPhone' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly landmark: { readonly column: 'landmark' };
+                readonly latitude: { readonly column: 'latitude' };
+                readonly longitude: { readonly column: 'longitude' };
+                readonly name: { readonly column: 'name' };
+                readonly neighborhood: { readonly column: 'neighborhood' };
+                readonly onpcNumber: { readonly column: 'onpcNumber' };
+                readonly pharmacistName: { readonly column: 'pharmacistName' };
+                readonly status: { readonly column: 'status' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
+              };
+            };
+          };
+          readonly PharmacyDocument: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly fileName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly mimeType: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly pharmacyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly sizeBytes: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'PharmacyDocumentStatus' };
+                };
+              };
+              readonly storageKey: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'PharmacyDocumentType' };
+                };
+              };
+            };
+            readonly relations: {
+              readonly pharmacy: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Pharmacy';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['pharmacyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'pharmacy_documents';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly fileName: { readonly column: 'fileName' };
+                readonly id: { readonly column: 'id' };
+                readonly mimeType: { readonly column: 'mimeType' };
+                readonly pharmacyId: { readonly column: 'pharmacyId' };
+                readonly sizeBytes: { readonly column: 'sizeBytes' };
+                readonly status: { readonly column: 'status' };
+                readonly storageKey: { readonly column: 'storageKey' };
+                readonly type: { readonly column: 'type' };
+              };
+            };
+          };
+          readonly PharmacyMember: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly pharmacyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly role: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'PharmacyRole' };
+                };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+            };
+            readonly relations: {
+              readonly pharmacy: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Pharmacy';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['pharmacyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'pharmacy_members';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly pharmacyId: { readonly column: 'pharmacyId' };
+                readonly role: { readonly column: 'role' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly PharmacySchedule: {
+            readonly fields: {
+              readonly closeTime: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly dayOfWeek: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'DayOfWeek' };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly openTime: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly pharmacyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'ScheduleType' };
+                };
+              };
+            };
+            readonly relations: {
+              readonly pharmacy: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Pharmacy';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['pharmacyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'pharmacy_schedules';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly closeTime: { readonly column: 'closeTime' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly dayOfWeek: { readonly column: 'dayOfWeek' };
+                readonly id: { readonly column: 'id' };
+                readonly openTime: { readonly column: 'openTime' };
+                readonly pharmacyId: { readonly column: 'pharmacyId' };
+                readonly type: { readonly column: 'type' };
+              };
+            };
+          };
           readonly User: {
             readonly fields: {
+              readonly avatarStorageKey: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly city: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -683,6 +1938,28 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly auditLogs: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'AuditLog';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
+                };
+              };
+              readonly memberships: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PharmacyMember';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly sessions: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -699,6 +1976,7 @@ type ContractBase = Omit<
               readonly table: 'users';
               readonly namespaceId: 'public';
               readonly fields: {
+                readonly avatarStorageKey: { readonly column: 'avatarStorageKey' };
                 readonly city: { readonly column: 'city' };
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly email: { readonly column: 'email' };
@@ -753,6 +2031,26 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
+            readonly entry: 'audit_logs';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'audit_logs';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
             readonly entry: 'auth_sessions';
             readonly field: 'createdAt';
             readonly namespace: 'public';
@@ -762,6 +2060,140 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'auth_sessions';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'medicines';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'medicines';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'medicines';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'pharmacies';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'pharmacies';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'pharmacies';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'pharmacy_documents';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'pharmacy_documents';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'pharmacy_members';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'pharmacy_members';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'pharmacy_schedules';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'pharmacy_schedules';
             readonly field: 'id';
             readonly namespace: 'public';
           };

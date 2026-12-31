@@ -1,5 +1,29 @@
 import { ApiProperty } from '@nestjs/swagger';
+import {
+  PharmacyRoleValue,
+  PharmacyStatusValue,
+} from '../../pharmacies/dto/pharmacy-response.dto.js';
 import type { UserProfile } from '../users.repository.js';
+
+export class UserPharmacySummaryDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  city!: string;
+
+  @ApiProperty()
+  neighborhood!: string;
+
+  @ApiProperty({ enum: PharmacyStatusValue })
+  status!: PharmacyStatusValue;
+
+  @ApiProperty({ enum: PharmacyRoleValue })
+  role!: PharmacyRoleValue;
+}
 
 export class UserProfileDto implements UserProfile {
   @ApiProperty({ format: 'uuid' })
@@ -22,4 +46,10 @@ export class UserProfileDto implements UserProfile {
 
   @ApiProperty({ type: String, nullable: true })
   neighborhood!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  avatarUrl!: string | null;
+
+  @ApiProperty({ type: [UserPharmacySummaryDto] })
+  pharmacies!: UserPharmacySummaryDto[];
 }

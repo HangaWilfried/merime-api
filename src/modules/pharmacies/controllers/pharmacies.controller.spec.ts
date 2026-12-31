@@ -1,0 +1,351 @@
+import { ValidationPipe, type INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import type { App } from 'supertest/types.js';
+import { DatabaseModule } from '../../../database/database.module.js';
+import { PrismaService } from '../../../database/prisma.service.js';
+import {
+  AUTH_REPOSITORY,
+  type AuthRepository,
+  type AuthSession,
+} from '../../auth/auth.repository.js';
+import { SESSION_COOKIE } from '../../auth/auth.service.js';
+import {
+  OBJECT_STORAGE,
+  type ObjectStorage,
+} from '../../storage/storage.types.js';
+import {
+  DayOfWeekValue,
+  PharmacyDocumentTypeValue,
+  ScheduleTypeValue,
+} from '../dto/create-pharmacy.dto.js';
+import {
+  PharmacyDocumentStatusValue,
+  PharmacyRoleValue,
+  PharmacyStatusValue,
+} from '../dto/pharmacy-response.dto.js';
+import { PharmaciesModule } from '../pharmacies.module.js';
+import {
+  PHARMACIES_REPOSITORY,
+  type PharmaciesRepository,
+} from '../repositories/pharmacies.repository.js';
+
+const OWNER_ID = '00000000-0000-4000-8000-000000000001';
+const PDF_MAGIC = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34]);
+const JPEG_MAGIC = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+
+function validBody() {
+  return {
+    name: 'Pharmacie de la Côte',
+    city: 'Douala',
+    neighborhood: 'Akwa',
+    counterPhone: '+237699421805',
+    landmark: 'Près du carrefour Akwa Palace',
+    latitude: 4.0511,
+    longitude: 9.7679,
+    schedules: [
+      {
+        type: ScheduleTypeValue.REGULAR,
+        dayOfWeek: DayOfWeekValue.MONDAY,
+        openTime: '08:00',
+        closeTime: '20:00',
+      },
+      {
+        type: ScheduleTypeValue.GUARD,
+        dayOfWeek: DayOfWeekValue.SATURDAY,
+        openTime: '20:00',
+        closeTime: '08:00',
+      },
+    ],
+    pharmacistName: 'Dr. Jean-Paul Mbarga',
+    onpcNumber: 'ONPC-2024-0842',
+    documents: [
+      {
+        type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+        fileName: 'autorisation-exercice.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 1200000,
+        storageKey: `pharmacies/onboarding/${OWNER_ID}/autorisation-exercice.pdf`,
+      },
+      {
+        type: PharmacyDocumentTypeValue.ONPC_ATTESTATION,
+        fileName: 'attestation-onpc.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 840000,
+        storageKey: `pharmacies/onboarding/${OWNER_ID}/attestation-onpc.pdf`,
+      },
+      {
+        type: PharmacyDocumentTypeValue.PROFESSIONAL_INSURANCE,
+        fileName: 'assurance-pro.jpg',
+        mimeType: 'image/jpeg',
+        sizeBytes: 1500000,
+        storageKey: `pharmacies/onboarding/${OWNER_ID}/assurance-pro.jpg`,
+      },
+    ],
+  };
+}
+
+describe('PharmaciesController', () => {
+  let app: INestApplication<App>;
+  let session: AuthSession;
+  let createPharmacyMock: ReturnType<typeof vi.fn>;
+  let pharmaciesRepository: PharmaciesRepository;
+  let objectStorage: ObjectStorage;
+
+  beforeEach(async () => {
+    session = {
+      user: {
+        id: OWNER_ID,
+        name: 'Amina Ndiaye',
+        phone: '+237691234812',
+        platformRole: 'USER',
+      },
+      expiresAt: new Date(Date.now() + 60_000),
+    };
+
+    const authRepository: AuthRepository = {
+      findAccountByPhone: vi.fn(async () => null),
+      createSession: vi.fn(async () => undefined),
+      findSession: vi.fn(async () => session),
+      deleteSession: vi.fn(async () => undefined),
+    };
+
+    createPharmacyMock = vi.fn(async (input) => ({
+      id: '00000000-0000-4000-8000-000000000010',
+      name: input.name,
+      city: input.city,
+      neighborhood: input.neighborhood,
+      counterPhone: input.counterPhone,
+      landmark: input.landmark,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      pharmacistName: input.pharmacistName,
+      onpcNumber: input.onpcNumber,
+      status: PharmacyStatusValue.PENDING_VERIFICATION,
+      memberRole: PharmacyRoleValue.OWNER,
+      createdAt: new Date('2026-12-30T17:00:00.000Z'),
+      schedules: input.schedules.map((s: Record<string, unknown>, idx: number) => ({
+        id: `00000000-0000-4000-8000-00000000010${idx}`,
+        ...s,
+      })),
+      documents: input.documents.map((d: Record<string, unknown>, idx: number) => ({
+        id: `00000000-0000-4000-8000-00000000020${idx}`,
+        type: d.type,
+        fileName: d.fileName,
+        mimeType: d.mimeType,
+        sizeBytes: d.sizeBytes,
+        status: PharmacyDocumentStatusValue.PENDING,
+      })),
+    }));
+
+    pharmaciesRepository = {
+      findPharmaciesByUserId: vi.fn(async () => []),
+      findAdminPharmacyStats: vi.fn(async () => ({
+        pendingCount: 0,
+        activeCount: 0,
+        suspendedCount: 0,
+        recentPending: [],
+      })),
+      findPendingPharmacies: vi.fn(async () => []),
+      findAdminPharmacies: vi.fn(async () => ({
+        items: [],
+        cities: [],
+        neighborhoods: [],
+      })),
+      findPharmacyDossierById: vi.fn(async () => null),
+      findAdminPharmacyDetailById: vi.fn(async () => null),
+      updatePharmacyVerificationStatus: vi.fn(async () => ({
+        kind: 'not-found' as const,
+      })),
+      updateAdminPharmacySuspension: vi.fn(async () => ({
+        kind: 'not-found' as const,
+      })),
+      createPharmacy: createPharmacyMock as PharmaciesRepository['createPharmacy'],
+    };
+
+    objectStorage = {
+      createPresignedUpload: vi.fn(async (input) => ({
+        uploadUrl: `https://r2.example.com/${input.key}?X-Amz-Signature=test`,
+        storageKey: input.key,
+        expiresAt: new Date('2026-12-30T18:15:00.000Z'),
+        requiredHeaders: { 'Content-Type': input.mimeType },
+      })),
+      createPresignedDownload: vi.fn(async (key) => `https://r2.example.com/${key}?get=1`),
+      deleteObject: vi.fn(async () => undefined),
+      inspectObject: vi.fn(async (key) => {
+        if (key.endsWith('autorisation-exercice.pdf')) {
+          return {
+            exists: true,
+            sizeBytes: 1200000,
+            contentType: 'application/pdf',
+            headerBytes: PDF_MAGIC,
+          };
+        }
+        if (key.endsWith('attestation-onpc.pdf')) {
+          return {
+            exists: true,
+            sizeBytes: 840000,
+            contentType: 'application/pdf',
+            headerBytes: PDF_MAGIC,
+          };
+        }
+        return {
+          exists: true,
+          sizeBytes: 1500000,
+          contentType: 'image/jpeg',
+          headerBytes: JPEG_MAGIC,
+        };
+      }),
+    };
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [DatabaseModule, PharmaciesModule],
+    })
+      .overrideProvider(AUTH_REPOSITORY)
+      .useValue(authRepository)
+      .overrideProvider(PHARMACIES_REPOSITORY)
+      .useValue(pharmaciesRepository)
+      .overrideProvider(OBJECT_STORAGE)
+      .useValue(objectStorage)
+      .overrideProvider(PrismaService)
+      .useValue({ db: {} })
+      .compile();
+
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    app.useGlobalPipes(
+      new ValidationPipe({
+        transform: true,
+        whitelist: true,
+        forbidNonWhitelisted: true,
+      }),
+    );
+    await app.init();
+  });
+
+  afterEach(async () => {
+    if (app) {
+      await app.close();
+    }
+  });
+
+  it('rejects unauthenticated requests with 401', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/pharmacies/documents/presign')
+      .send({
+        type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+        fileName: 'autorisation.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 1024,
+      })
+      .expect(401);
+
+    await request(app.getHttpServer())
+      .post('/api/v1/pharmacies')
+      .send(validBody())
+      .expect(401);
+  });
+
+  it('generates a presigned S3 upload URL and rejects oversized or invalid MIME files', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/pharmacies/documents/presign')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+        fileName: 'autorisation.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 1200000,
+      })
+      .expect(200);
+
+    expect(response.body.uploadUrl).toContain('https://r2.example.com/');
+    expect(response.body.storageKey).toContain(`pharmacies/onboarding/${OWNER_ID}/`);
+    expect(response.body.requiredHeaders).toEqual({
+      'Content-Type': 'application/pdf',
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/v1/pharmacies/documents/presign')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+        fileName: 'huge.pdf',
+        mimeType: 'application/pdf',
+        sizeBytes: 20 * 1024 * 1024,
+      })
+      .expect(400);
+  });
+
+  it('creates a pharmacy and returns 204', async () => {
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/pharmacies')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send(validBody())
+      .expect(204);
+
+    expect(response.body).toEqual({});
+    expect(createPharmacyMock).toHaveBeenCalledOnce();
+  });
+
+  it('rejects non-whitelisted properties and invalid MIME types with 400', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/pharmacies')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({ ...validBody(), status: 'ACTIVE' })
+      .expect(400);
+
+    const invalidMime = validBody();
+    invalidMime.documents[0].mimeType = 'application/x-msdownload';
+    await request(app.getHttpServer())
+      .post('/api/v1/pharmacies')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send(invalidMime)
+      .expect(400);
+  });
+
+  it('returns 403 when a document storageKey belongs to another user', async () => {
+    const payload = validBody();
+    payload.documents[0].storageKey =
+      'pharmacies/onboarding/00000000-0000-4000-8000-999999999999/other.pdf';
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/pharmacies')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send(payload)
+      .expect(403);
+
+    expect(response.body.code).toBe('PHARMACY_DOCUMENT_FORBIDDEN_KEY');
+  });
+
+  it('returns 422 when a mandatory document is missing', async () => {
+    const payload = validBody();
+    payload.documents[2].type = PharmacyDocumentTypeValue.ONPC_RECEIPT;
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/pharmacies')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send(payload)
+      .expect(422);
+
+    expect(response.body.code).toBe('PHARMACY_REQUIRED_DOCUMENTS_MISSING');
+  });
+
+  it('returns 409 when ONPC number is already registered', async () => {
+    pharmaciesRepository.createPharmacy = vi.fn(async () => {
+      throw {
+        kind: 'sql_query',
+        sqlState: '23505',
+        constraint: 'pharmacies_onpcNumber_key',
+      };
+    });
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/pharmacies')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send(validBody())
+      .expect(409);
+
+    expect(response.body.code).toBe('PHARMACY_ONPC_NUMBER_EXISTS');
+  });
+});
