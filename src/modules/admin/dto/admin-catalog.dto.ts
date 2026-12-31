@@ -46,6 +46,9 @@ export class AdminCatalogItemDto {
   @ApiProperty({ example: true })
   requiresPrescription!: boolean;
 
+  @ApiProperty({ example: true })
+  isActive!: boolean;
+
   @ApiProperty({ format: 'date-time' })
   createdAt!: string;
 }
@@ -104,3 +107,5 @@ export class AdminCreateMedicineDto {
   @IsBoolean()
   force?: boolean;
 }
+
+export class AdminUpdateMedicineDto extends AdminCreateMedicineDto {}

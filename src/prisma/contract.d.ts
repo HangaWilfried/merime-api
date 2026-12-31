@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'30ab431d18d54f595d4e2bd90a199066a6119ef90c1a12458ca54f913c5fbc76'>;
+  StorageHashBase<'cadf7e46e2a276f980ebbb51478ea13b81df1a4bcdcf5d35ca56448c807da7c2'>;
 export type ExecutionHash =
   ExecutionHashBase<'af71fb71796b44293e7ee96d90b8e428db6e8629142d628ebe7b984aa67297b1'>;
 export type ProfileHash =
@@ -464,6 +464,7 @@ export namespace Models {
     dosage: FieldOutputTypes['public']['Medicine']['dosage'];
     form: FieldOutputTypes['public']['Medicine']['form'];
     id: FieldOutputTypes['public']['Medicine']['id'];
+    isActive: FieldOutputTypes['public']['Medicine']['isActive'];
     laboratory: FieldOutputTypes['public']['Medicine']['laboratory'];
     packaging: FieldOutputTypes['public']['Medicine']['packaging'];
     requiresPrescription: FieldOutputTypes['public']['Medicine']['requiresPrescription'];
@@ -757,6 +758,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly isActive: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', true>;
+                  };
                   readonly many: false;
                 };
                 readonly laboratory: {
@@ -1483,6 +1494,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly isActive: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
               readonly laboratory: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1515,6 +1530,7 @@ type ContractBase = Omit<
                 readonly dosage: { readonly column: 'dosage' };
                 readonly form: { readonly column: 'form' };
                 readonly id: { readonly column: 'id' };
+                readonly isActive: { readonly column: 'isActive' };
                 readonly laboratory: { readonly column: 'laboratory' };
                 readonly packaging: { readonly column: 'packaging' };
                 readonly requiresPrescription: { readonly column: 'requiresPrescription' };
