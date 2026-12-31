@@ -24,6 +24,11 @@ import {
 } from '../../pharmacies/repositories/pharmacies.repository.js';
 import { OBJECT_STORAGE } from '../../storage/storage.types.js';
 import { PharmacyRejectionReasonValue } from '../dto/admin-pharmacy-dossier.dto.js';
+import { PharmacySuspensionReasonValue } from '../dto/admin-pharmacy-detail.dto.js';
+import {
+  CATALOG_REPOSITORY,
+  type CatalogRepository,
+} from '../../catalog/catalog.repository.js';
 import { AdminModule } from '../admin.module.js';
 
 describe('AdminController', () => {
@@ -137,6 +142,52 @@ describe('AdminController', () => {
           ? { kind: 'ok' as const, id: input.pharmacyId, status: input.nextStatus }
           : { kind: 'not-found' as const },
       ),
+      findAdminPharmacyDetailById: vi.fn(async (id: string) =>
+        id === '00000000-0000-4000-8000-000000000011'
+          ? {
+              id,
+              name: "Pharmacie d'Akwa",
+              city: 'Douala',
+              neighborhood: 'Akwa',
+              landmark: 'Rue Joss',
+              counterPhone: '+237699112233',
+              pharmacistName: 'Dr. Jean-Paul Mbarga',
+              onpcNumber: 'ONPC-DLA-0412',
+              status: PharmacyStatusValue.ACTIVE,
+              createdAt: new Date('2024-03-12T10:00:00.000Z'),
+              membersCount: 3,
+              verifiedAt: new Date('2024-03-12T12:00:00.000Z'),
+              suspendedAt: null,
+              suspensionReasonCode: null,
+              suspensionCustomReason: null,
+            }
+          : null,
+      ),
+      updateAdminPharmacySuspension: vi.fn(async (input) =>
+        input.pharmacyId === '00000000-0000-4000-8000-000000000011'
+          ? {
+              kind: 'ok' as const,
+              id: input.pharmacyId,
+              status: input.nextStatus as PharmacyStatusValue,
+            }
+          : { kind: 'not-found' as const },
+      ),
+    };
+
+    const catalogRepository: CatalogRepository = {
+      findMedicines: vi.fn(async () => [
+        {
+          id: '00000000-0000-4000-8000-000000000201',
+          brandName: 'Clamoxyl',
+          dci: 'Amoxicilline',
+          dosage: '500 mg',
+          form: 'Gélule',
+          laboratory: 'GSK',
+          packaging: 'Boîte de 12',
+          requiresPrescription: true,
+          createdAt: new Date('2026-12-30T20:00:00.000Z'),
+        },
+      ]),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -146,6 +197,8 @@ describe('AdminController', () => {
       .useValue(authRepository)
       .overrideProvider(PHARMACIES_REPOSITORY)
       .useValue(pharmaciesRepository)
+      .overrideProvider(CATALOG_REPOSITORY)
+      .useValue(catalogRepository)
       .overrideProvider(OBJECT_STORAGE)
       .useValue({
         createPresignedDownload: vi.fn(
@@ -312,5 +365,48 @@ describe('AdminController', () => {
     expect(response.body.cities).toEqual(['Douala']);
     expect(response.body.neighborhoods).toEqual(['Akwa']);
     expect(response.body.items[0]?.name).toBe("Pharmacie d'Akwa");
+  });
+
+  it('lists and filters central catalog medicines for ADMIN users', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/admin/catalog')
+      .query({ prescription: 'rx', search: 'Clamoxyl' })
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+
+    expect(response.body.total).toBe(1);
+    expect(response.body.items[0]).toMatchObject({
+      brandName: 'Clamoxyl',
+      dci: 'Amoxicilline',
+      dosage: '500 mg',
+      requiresPrescription: true,
+    });
+  });
+
+  it('returns system pharmacy detail, suspends and reactivates it for ADMIN users', async () => {
+    const detailRes = await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/detail')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+
+    expect(detailRes.body).toMatchObject({
+      name: "Pharmacie d'Akwa",
+      onpcNumber: 'ONPC-DLA-0412',
+      membersCount: 3,
+      status: PharmacyStatusValue.ACTIVE,
+    });
+
+    const suspendRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/suspend')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({ reasonCode: PharmacySuspensionReasonValue.EXPIRED_LICENSE })
+      .expect(200);
+    expect(suspendRes.body.status).toBe(PharmacyStatusValue.SUSPENDED);
+
+    const reactivateRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/reactivate')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(reactivateRes.body.status).toBe(PharmacyStatusValue.ACTIVE);
   });
 });

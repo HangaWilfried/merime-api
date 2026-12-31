@@ -1,9 +1,19 @@
 import { Injectable } from '@nestjs/common';
+import { CatalogService } from '../../catalog/catalog.service.js';
 import { PharmaciesService } from '../../pharmacies/services/pharmacies.service.js';
+import type {
+  AdminCatalogListResponseDto,
+  AdminCatalogQueryDto,
+} from '../dto/admin-catalog.dto.js';
 import type {
   AdminDailyCountDto,
   AdminDashboardDto,
 } from '../dto/admin-dashboard.dto.js';
+import type {
+  AdminPharmacyDetailDto,
+  AdminSuspendPharmacyDto,
+  PharmacySuspensionReasonValue,
+} from '../dto/admin-pharmacy-detail.dto.js';
 import type { AdminPendingPharmaciesResponseDto } from '../dto/admin-pending-pharmacies.dto.js';
 import type {
   AdminPharmaciesListResponseDto,
@@ -32,7 +42,10 @@ function buildEmptySevenDaySeries(): AdminDailyCountDto[] {
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly pharmaciesService: PharmaciesService) {}
+  constructor(
+    private readonly pharmaciesService: PharmaciesService,
+    private readonly catalogService: CatalogService,
+  ) {}
 
   async getDashboard(): Promise<AdminDashboardDto> {
     const stats = await this.pharmaciesService.getAdminPharmacyStats();
@@ -124,5 +137,66 @@ export class AdminService {
     payload: AdminRejectPharmacyDto,
   ): Promise<AdminPharmacyStatusResponseDto> {
     return this.pharmaciesService.rejectPharmacy(id, adminUserId, payload);
+  }
+
+  async listCatalog(
+    query: AdminCatalogQueryDto,
+  ): Promise<AdminCatalogListResponseDto> {
+    const medicines = await this.catalogService.listMedicines(query);
+
+    return {
+      total: medicines.length,
+      items: medicines.map((medicine) => ({
+        id: medicine.id,
+        brandName: medicine.brandName,
+        dci: medicine.dci,
+        dosage: medicine.dosage,
+        form: medicine.form,
+        laboratory: medicine.laboratory,
+        packaging: medicine.packaging,
+        requiresPrescription: medicine.requiresPrescription,
+        createdAt: medicine.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async getAdminPharmacyDetail(id: string): Promise<AdminPharmacyDetailDto> {
+    const detail = await this.pharmaciesService.getAdminPharmacyDetail(id);
+
+    return {
+      id: detail.id,
+      name: detail.name,
+      city: detail.city,
+      neighborhood: detail.neighborhood,
+      landmark: detail.landmark,
+      counterPhone: detail.counterPhone,
+      pharmacistName: detail.pharmacistName,
+      onpcNumber: detail.onpcNumber,
+      status: detail.status,
+      createdAt: detail.createdAt.toISOString(),
+      productsCount: 0,
+      reservations30d: 0,
+      membersCount: detail.membersCount,
+      verifiedAt: detail.verifiedAt ? detail.verifiedAt.toISOString() : null,
+      suspendedAt: detail.suspendedAt ? detail.suspendedAt.toISOString() : null,
+      suspensionReasonCode:
+        detail.suspensionReasonCode as PharmacySuspensionReasonValue | null,
+      suspensionCustomReason: detail.suspensionCustomReason,
+    };
+  }
+
+  suspendAdminPharmacy(
+    id: string,
+    adminUserId: string,
+    payload: AdminSuspendPharmacyDto,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.pharmaciesService.suspendAdminPharmacy(id, adminUserId, payload);
+  }
+
+  reactivateAdminPharmacy(
+    id: string,
+    adminUserId: string,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.pharmaciesService.reactivateAdminPharmacy(id, adminUserId);
   }
 }

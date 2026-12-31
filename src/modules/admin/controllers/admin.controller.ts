@@ -25,12 +25,20 @@ import {
   AuthSessionGuard,
   type AuthenticatedRequest,
 } from '../../auth/auth-session.guard.js';
+import {
+  AdminCatalogListResponseDto,
+  AdminCatalogQueryDto,
+} from '../dto/admin-catalog.dto.js';
 import { AdminDashboardDto } from '../dto/admin-dashboard.dto.js';
 import { AdminPendingPharmaciesResponseDto } from '../dto/admin-pending-pharmacies.dto.js';
 import {
   AdminPharmaciesListResponseDto,
   AdminPharmaciesQueryDto,
 } from '../dto/admin-pharmacies-list.dto.js';
+import {
+  AdminPharmacyDetailDto,
+  AdminSuspendPharmacyDto,
+} from '../dto/admin-pharmacy-detail.dto.js';
 import {
   AdminPharmacyDossierDto,
   AdminPharmacyStatusResponseDto,
@@ -142,6 +150,67 @@ export class AdminController {
       id,
       request.authenticatedUser.id,
       payload,
+    );
+  }
+
+  @Get('catalog')
+  @ApiOperation({ summary: 'Lister et filtrer les médicaments du catalogue central' })
+  @ApiOkResponse({ type: AdminCatalogListResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  listCatalog(
+    @Query() query: AdminCatalogQueryDto,
+  ): Promise<AdminCatalogListResponseDto> {
+    return this.adminService.listCatalog(query);
+  }
+
+  @Get('pharmacies/:id/detail')
+  @ApiOperation({ summary: "Consulter la fiche d'une pharmacie du système" })
+  @ApiOkResponse({ type: AdminPharmacyDetailDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Pharmacie introuvable' })
+  getAdminPharmacyDetail(
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<AdminPharmacyDetailDto> {
+    return this.adminService.getAdminPharmacyDetail(id);
+  }
+
+  @Post('pharmacies/:id/suspend')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Suspendre une pharmacie active' })
+  @ApiOkResponse({ type: AdminPharmacyStatusResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Pharmacie introuvable' })
+  @ApiConflictResponse({ description: 'Transition de statut invalide' })
+  suspendAdminPharmacy(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+    @Body() payload: AdminSuspendPharmacyDto,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.adminService.suspendAdminPharmacy(
+      id,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Post('pharmacies/:id/reactivate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Réactiver une pharmacie suspendue' })
+  @ApiOkResponse({ type: AdminPharmacyStatusResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Pharmacie introuvable' })
+  @ApiConflictResponse({ description: 'Transition de statut invalide' })
+  reactivateAdminPharmacy(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<AdminPharmacyStatusResponseDto> {
+    return this.adminService.reactivateAdminPharmacy(
+      id,
+      request.authenticatedUser.id,
     );
   }
 }

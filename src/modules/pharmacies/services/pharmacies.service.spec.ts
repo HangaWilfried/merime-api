@@ -101,7 +101,11 @@ describe('PharmaciesService', () => {
         neighborhoods: [],
       })),
       findPharmacyDossierById: vi.fn(async () => null),
+      findAdminPharmacyDetailById: vi.fn(async () => null),
       updatePharmacyVerificationStatus: vi.fn(async () => ({
+        kind: 'not-found' as const,
+      })),
+      updateAdminPharmacySuspension: vi.fn(async () => ({
         kind: 'not-found' as const,
       })),
       createPharmacy: vi.fn(async (input) => {

@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'909af2b3553070d4864ef70b043e9977067119db04092dc182682810ec0f0109'>;
+  StorageHashBase<'30ab431d18d54f595d4e2bd90a199066a6119ef90c1a12458ca54f913c5fbc76'>;
 export type ExecutionHash =
-  ExecutionHashBase<'a13a365ba025dcd5a5615f104a2086b479416d25fccd688c7161d047773d2c9e'>;
+  ExecutionHashBase<'af71fb71796b44293e7ee96d90b8e428db6e8629142d628ebe7b984aa67297b1'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -457,6 +457,19 @@ export namespace Models {
     user: public_User;
     readonly [RelationKeys]?: 'user';
   };
+  export type public_Medicine = {
+    brandName: FieldOutputTypes['public']['Medicine']['brandName'];
+    createdAt: FieldOutputTypes['public']['Medicine']['createdAt'];
+    dci: FieldOutputTypes['public']['Medicine']['dci'];
+    dosage: FieldOutputTypes['public']['Medicine']['dosage'];
+    form: FieldOutputTypes['public']['Medicine']['form'];
+    id: FieldOutputTypes['public']['Medicine']['id'];
+    laboratory: FieldOutputTypes['public']['Medicine']['laboratory'];
+    packaging: FieldOutputTypes['public']['Medicine']['packaging'];
+    requiresPrescription: FieldOutputTypes['public']['Medicine']['requiresPrescription'];
+    updatedAt: FieldOutputTypes['public']['Medicine']['updatedAt'];
+    readonly [RelationKeys]?: never;
+  };
   export type public_Pharmacy = {
     city: FieldOutputTypes['public']['Pharmacy']['city'];
     counterPhone: FieldOutputTypes['public']['Pharmacy']['counterPhone'];
@@ -533,6 +546,7 @@ export declare const models: {
   public: {
     AuditLog: Models.public_AuditLog;
     AuthSession: Models.public_AuthSession;
+    Medicine: Models.public_Medicine;
     Pharmacy: Models.public_Pharmacy;
     PharmacyDocument: Models.public_PharmacyDocument;
     PharmacyMember: Models.public_PharmacyMember;
@@ -704,6 +718,97 @@ type ContractBase = Omit<
                   };
                 },
               ];
+            };
+            readonly medicines: {
+              columns: {
+                readonly brandName: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly dci: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly dosage: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly form: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly laboratory: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly packaging: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly requiresPrescription: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'medicines_brandName_idx';
+                  readonly columns: readonly ['brandName'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'medicines_dci_idx';
+                  readonly columns: readonly ['dci'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'medicines_requiresPrescription_idx';
+                  readonly columns: readonly ['requiresPrescription'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [];
             };
             readonly pharmacies: {
               columns: {
@@ -1214,6 +1319,7 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'AuthSession';
     };
+    readonly medicines: { readonly namespace: 'public' & NamespaceId; readonly model: 'Medicine' };
     readonly pharmacies: { readonly namespace: 'public' & NamespaceId; readonly model: 'Pharmacy' };
     readonly pharmacy_documents: {
       readonly namespace: 'public' & NamespaceId;
@@ -1344,6 +1450,75 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly tokenHash: { readonly column: 'tokenHash' };
                 readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
+          readonly Medicine: {
+            readonly fields: {
+              readonly brandName: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly dci: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly dosage: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly form: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly laboratory: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly packaging: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly requiresPrescription: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly table: 'medicines';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly brandName: { readonly column: 'brandName' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly dci: { readonly column: 'dci' };
+                readonly dosage: { readonly column: 'dosage' };
+                readonly form: { readonly column: 'form' };
+                readonly id: { readonly column: 'id' };
+                readonly laboratory: { readonly column: 'laboratory' };
+                readonly packaging: { readonly column: 'packaging' };
+                readonly requiresPrescription: { readonly column: 'requiresPrescription' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -1870,6 +2045,43 @@ type ContractBase = Omit<
           readonly ref: {
             readonly entry: 'auth_sessions';
             readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'medicines';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'medicines';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'medicines';
+            readonly field: 'updatedAt';
             readonly namespace: 'public';
           };
         },
