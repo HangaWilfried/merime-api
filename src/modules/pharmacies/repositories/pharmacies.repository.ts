@@ -141,6 +141,14 @@ export interface AdminPharmacyDetailRecord {
   suspendedAt: Date | null;
   suspensionReasonCode: string | null;
   suspensionCustomReason: string | null;
+  documents: Array<{
+    id: string;
+    type: PharmacyDocumentTypeValue;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    status: PharmacyDocumentStatusValue;
+  }>;
 }
 
 export interface PharmacyMembershipRecord {
@@ -199,7 +207,20 @@ export interface PharmaciesRepository {
     pharmacyId: string;
     actorUserId: string;
     document: CreatePharmacyDocumentInput;
-  }): Promise<PharmacyDossierViewRecord | null>;
+  }): Promise<{
+    dossier: PharmacyDossierViewRecord;
+    previousStorageKey: string | null;
+  } | null>;
+  reviewPharmacyDocument(input: {
+    pharmacyId: string;
+    documentId: string;
+    adminUserId: string;
+    status: 'APPROVED' | 'REJECTED';
+    reason?: string;
+  }): Promise<
+    | { kind: 'ok'; id: string; status: PharmacyDocumentStatusValue }
+    | { kind: 'not-found' }
+  >;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
   findAdminPharmacies(
@@ -515,6 +536,24 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         }).updateAll({
           status: 'APPROVED',
         });
+      } else if (
+        input.nextStatus === 'ACTION_REQUIRED' &&
+        typeof input.auditMetadata?.documentType === 'string' &&
+        input.auditMetadata.documentType.length > 0
+      ) {
+        await tx.orm.public.PharmacyDocument.where({
+          pharmacyId: input.pharmacyId,
+          type: input.auditMetadata.documentType as PharmacyDocumentTypeValue,
+        }).updateAll({
+          status: 'REJECTED',
+        });
+      } else if (input.nextStatus === 'REJECTED') {
+        await tx.orm.public.PharmacyDocument.where({
+          pharmacyId: input.pharmacyId,
+          status: 'PENDING',
+        }).updateAll({
+          status: 'REJECTED',
+        });
       }
 
       await tx.orm.public.AuditLog.create({
@@ -536,7 +575,7 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
   async findAdminPharmacyDetailById(
     id: string,
   ): Promise<AdminPharmacyDetailRecord | null> {
-    const [pharmacy, membersAgg, auditLogs] = await Promise.all([
+    const [pharmacy, membersAgg, auditLogs, documents] = await Promise.all([
       this.prisma.db.orm.public.Pharmacy.where({ id }).first(),
       this.prisma.db.orm.public.PharmacyMember.where({
         pharmacyId: id,
@@ -547,6 +586,9 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       })
         .orderBy((a) => a.createdAt.desc())
         .all(),
+      this.prisma.db.orm.public.PharmacyDocument.where({
+        pharmacyId: id,
+      }).all(),
     ]);
 
     if (!pharmacy) {
@@ -588,6 +630,14 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         typeof suspensionMeta?.customReason === 'string'
           ? suspensionMeta.customReason
           : null,
+      documents: documents.map((doc) => ({
+        id: doc.id,
+        type: doc.type as PharmacyDocumentTypeValue,
+        fileName: doc.fileName,
+        mimeType: doc.mimeType,
+        sizeBytes: doc.sizeBytes,
+        status: doc.status as PharmacyDocumentStatusValue,
+      })),
     };
   }
 
@@ -722,7 +772,7 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       pharmacy.status === 'ACTION_REQUIRED' || pharmacy.status === 'REJECTED'
         ? auditLogs.find(
             (a) =>
-              a.action === 'PHARMACY_PHOTO_REQUESTED' ||
+              a.action === 'PHARMACY_ACTION_REQUIRED' ||
               a.action === 'PHARMACY_REJECTED',
           )
         : undefined;
@@ -733,11 +783,13 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         ? (actionLog.metadata as Record<string, unknown>)
         : null;
     const actionRequiredMessage =
-      typeof actionMeta?.reason === 'string'
-        ? actionMeta.reason
-        : typeof actionMeta?.message === 'string'
-          ? actionMeta.message
-          : null;
+      typeof actionMeta?.message === 'string'
+        ? actionMeta.message
+        : typeof actionMeta?.customReason === 'string'
+          ? actionMeta.customReason
+          : typeof actionMeta?.reasonCode === 'string'
+            ? actionMeta.reasonCode
+            : null;
 
     return {
       id: pharmacy.id,
@@ -765,14 +817,17 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
     pharmacyId: string;
     actorUserId: string;
     document: CreatePharmacyDocumentInput;
-  }): Promise<PharmacyDossierViewRecord | null> {
-    await this.prisma.db.transaction(async (tx) => {
+  }): Promise<{
+    dossier: PharmacyDossierViewRecord;
+    previousStorageKey: string | null;
+  } | null> {
+    const previousStorageKey = await this.prisma.db.transaction(async (tx) => {
       const pharmacy = await tx.orm.public.Pharmacy.where({
         id: input.pharmacyId,
       }).first();
 
       if (!pharmacy) {
-        return;
+        return undefined;
       }
 
       const existing = await tx.orm.public.PharmacyDocument.where({
@@ -780,7 +835,11 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         type: input.document.type,
       }).first();
 
+      let replacedKey: string | null = null;
       if (existing) {
+        if (existing.storageKey !== input.document.storageKey) {
+          replacedKey = existing.storageKey;
+        }
         await tx.orm.public.PharmacyDocument.where({ id: existing.id }).updateFirst({
           fileName: input.document.fileName,
           mimeType: input.document.mimeType,
@@ -800,7 +859,10 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         });
       }
 
-      if (pharmacy.status === 'ACTION_REQUIRED') {
+      if (
+        pharmacy.status === 'ACTION_REQUIRED' ||
+        pharmacy.status === 'REJECTED'
+      ) {
         await tx.orm.public.Pharmacy.where({ id: input.pharmacyId }).updateFirst({
           status: 'PENDING_VERIFICATION',
         });
@@ -816,8 +878,69 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
           fileName: input.document.fileName,
         },
       });
+
+      return replacedKey;
     });
 
-    return this.findPharmacyDossierViewById(input.pharmacyId);
+    if (previousStorageKey === undefined) {
+      return null;
+    }
+
+    const dossier = await this.findPharmacyDossierViewById(input.pharmacyId);
+    if (!dossier) {
+      return null;
+    }
+
+    return {
+      dossier,
+      previousStorageKey,
+    };
+  }
+
+  async reviewPharmacyDocument(input: {
+    pharmacyId: string;
+    documentId: string;
+    adminUserId: string;
+    status: 'APPROVED' | 'REJECTED';
+    reason?: string;
+  }): Promise<
+    | { kind: 'ok'; id: string; status: PharmacyDocumentStatusValue }
+    | { kind: 'not-found' }
+  > {
+    return this.prisma.db.transaction(async (tx) => {
+      const document = await tx.orm.public.PharmacyDocument.where({
+        id: input.documentId,
+        pharmacyId: input.pharmacyId,
+      }).first();
+
+      if (!document) {
+        return { kind: 'not-found' };
+      }
+
+      await tx.orm.public.PharmacyDocument.where({ id: document.id }).updateFirst({
+        status: input.status,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.adminUserId,
+        action:
+          input.status === 'APPROVED'
+            ? 'PHARMACY_DOCUMENT_APPROVED'
+            : 'PHARMACY_DOCUMENT_REJECTED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          documentId: document.id,
+          type: document.type,
+          reason: input.reason ?? null,
+        },
+      });
+
+      return {
+        kind: 'ok',
+        id: document.id,
+        status: input.status as PharmacyDocumentStatusValue,
+      };
+    });
   }
 }

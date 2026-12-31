@@ -62,6 +62,16 @@ describe('AdminController', () => {
       findPharmacyWorkspaceById: vi.fn(async () => null),
       findPharmacyDossierViewById: vi.fn(async () => null),
       upsertPharmacyDocument: vi.fn(async () => null),
+      reviewPharmacyDocument: vi.fn(async (input) =>
+        input.pharmacyId === '00000000-0000-4000-8000-000000000011' &&
+        input.documentId === '00000000-0000-4000-8000-000000000101'
+          ? {
+              kind: 'ok' as const,
+              id: input.documentId,
+              status: input.status as PharmacyDocumentStatusValue,
+            }
+          : { kind: 'not-found' as const },
+      ),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 3,
         activeCount: 142,
@@ -164,6 +174,7 @@ describe('AdminController', () => {
               suspendedAt: null,
               suspensionReasonCode: null,
               suspensionCustomReason: null,
+              documents: [],
             }
           : null,
       ),
@@ -549,5 +560,20 @@ describe('AdminController', () => {
       .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
       .expect(200);
     expect(reactivatedRes.body.isActive).toBe(true);
+  });
+
+  it('allows admin to approve or reject an individual pharmacy document', async () => {
+    const res = await request(app.getHttpServer())
+      .patch(
+        '/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/documents/00000000-0000-4000-8000-000000000101',
+      )
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({ status: 'APPROVED' })
+      .expect(200);
+
+    expect(res.body).toEqual({
+      id: '00000000-0000-4000-8000-000000000101',
+      status: 'APPROVED',
+    });
   });
 });

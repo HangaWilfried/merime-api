@@ -42,6 +42,8 @@ import {
 } from '../dto/admin-pharmacies-list.dto.js';
 import {
   AdminPharmacyDetailDto,
+  AdminReviewPharmacyDocumentDto,
+  AdminReviewPharmacyDocumentResponseDto,
   AdminSuspendPharmacyDto,
 } from '../dto/admin-pharmacy-detail.dto.js';
 import {
@@ -300,6 +302,27 @@ export class AdminController {
     return this.adminService.reactivateAdminPharmacy(
       id,
       request.authenticatedUser.id,
+    );
+  }
+
+  @Patch('pharmacies/:id/documents/:documentId')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Valider ou refuser une pièce justificative d'une pharmacie" })
+  @ApiOkResponse({ type: AdminReviewPharmacyDocumentResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Document introuvable pour cette officine' })
+  reviewPharmacyDocument(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('documentId', new ParseUUIDPipe()) documentId: string,
+    @Req() request: AuthenticatedRequest,
+    @Body() payload: AdminReviewPharmacyDocumentDto,
+  ): Promise<AdminReviewPharmacyDocumentResponseDto> {
+    return this.adminService.reviewPharmacyDocument(
+      id,
+      documentId,
+      request.authenticatedUser.id,
+      payload,
     );
   }
 }

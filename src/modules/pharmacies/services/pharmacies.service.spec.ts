@@ -92,6 +92,7 @@ describe('PharmaciesService', () => {
       findPharmacyWorkspaceById: vi.fn(async () => null),
       findPharmacyDossierViewById: vi.fn(async () => null),
       upsertPharmacyDocument: vi.fn(async () => null),
+      reviewPharmacyDocument: vi.fn(async () => ({ kind: 'not-found' as const })),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,

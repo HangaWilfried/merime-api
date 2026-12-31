@@ -92,6 +92,7 @@ describe('PharmaciesController', () => {
   let createPharmacyMock: ReturnType<typeof vi.fn>;
   let pharmaciesRepository: PharmaciesRepository;
   let objectStorage: ObjectStorage;
+  let deleteObjectMock: ReturnType<typeof vi.fn<(key: string) => Promise<void>>>;
 
   beforeEach(async () => {
     session = {
@@ -145,6 +146,7 @@ describe('PharmaciesController', () => {
       findPharmacyWorkspaceById: vi.fn(async () => null),
       findPharmacyDossierViewById: vi.fn(async () => null),
       upsertPharmacyDocument: vi.fn(async () => null),
+      reviewPharmacyDocument: vi.fn(async () => ({ kind: 'not-found' as const })),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
@@ -168,6 +170,7 @@ describe('PharmaciesController', () => {
       createPharmacy: createPharmacyMock as PharmaciesRepository['createPharmacy'],
     };
 
+    deleteObjectMock = vi.fn(async () => undefined);
     objectStorage = {
       createPresignedUpload: vi.fn(async (input) => ({
         uploadUrl: `https://r2.example.com/${input.key}?X-Amz-Signature=test`,
@@ -176,7 +179,7 @@ describe('PharmaciesController', () => {
         requiredHeaders: { 'Content-Type': input.mimeType },
       })),
       createPresignedDownload: vi.fn(async (key) => `https://r2.example.com/${key}?get=1`),
-      deleteObject: vi.fn(async () => undefined),
+      deleteObject: deleteObjectMock,
       inspectObject: vi.fn(async (key) => {
         if (key.endsWith('autorisation-exercice.pdf')) {
           return {
@@ -513,33 +516,37 @@ describe('PharmaciesController', () => {
       expect(response.body.code).toBe('PHARMACY_ROLE_FORBIDDEN');
     });
 
-    it('updates a document for OWNER and returns updated dossier', async () => {
+    it('updates a document for OWNER, schedules background S3 deletion of previous file, and returns updated dossier', async () => {
       pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
         pharmacyId: PHARMACY_ID,
         pharmacyStatus: PharmacyStatusValue.ACTION_REQUIRED,
         role: PharmacyRoleValue.OWNER,
       }));
+      const oldStorageKey = `pharmacies/onboarding/${OWNER_ID}/old-autorisation.pdf`;
       pharmaciesRepository.upsertPharmacyDocument = vi.fn(async () => ({
-        id: PHARMACY_ID,
-        name: "Pharmacie d'Akwa",
-        city: 'Douala',
-        neighborhood: 'Akwa',
-        pharmacistName: 'Dr. Jean-Paul Mbarga',
-        onpcNumber: 'ONPC-2024-0842',
-        status: PharmacyStatusValue.PENDING_VERIFICATION,
-        createdAt: new Date('2026-12-30T10:00:00.000Z'),
-        verifiedAt: null,
-        actionRequiredMessage: null,
-        documents: [
-          {
-            id: '00000000-0000-4000-8000-000000000020',
-            type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
-            fileName: 'autorisation-exercice.pdf',
-            mimeType: 'application/pdf',
-            sizeBytes: 1200000,
-            status: PharmacyDocumentStatusValue.PENDING,
-          },
-        ],
+        dossier: {
+          id: PHARMACY_ID,
+          name: "Pharmacie d'Akwa",
+          city: 'Douala',
+          neighborhood: 'Akwa',
+          pharmacistName: 'Dr. Jean-Paul Mbarga',
+          onpcNumber: 'ONPC-2024-0842',
+          status: PharmacyStatusValue.PENDING_VERIFICATION,
+          createdAt: new Date('2026-12-30T10:00:00.000Z'),
+          verifiedAt: null,
+          actionRequiredMessage: null,
+          documents: [
+            {
+              id: '00000000-0000-4000-8000-000000000020',
+              type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+              fileName: 'autorisation-exercice.pdf',
+              mimeType: 'application/pdf',
+              sizeBytes: 1200000,
+              status: PharmacyDocumentStatusValue.PENDING,
+            },
+          ],
+        },
+        previousStorageKey: oldStorageKey,
       }));
 
       const response = await request(app.getHttpServer())
@@ -560,6 +567,9 @@ describe('PharmaciesController', () => {
       expect(response.body.documents[0].status).toBe(
         PharmacyDocumentStatusValue.PENDING,
       );
+
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(deleteObjectMock).toHaveBeenCalledWith(oldStorageKey);
     });
   });
 });

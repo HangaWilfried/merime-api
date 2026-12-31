@@ -1,6 +1,30 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, MaxLength } from 'class-validator';
-import { PharmacyStatusValue } from '../../pharmacies/dto/pharmacy-response.dto.js';
+import { IsEnum, IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { PharmacyDossierDocumentDto } from '../../pharmacies/dto/pharmacy-dossier-view.dto.js';
+import {
+  PharmacyDocumentStatusValue,
+  PharmacyStatusValue,
+} from '../../pharmacies/dto/pharmacy-response.dto.js';
+
+export class AdminReviewPharmacyDocumentDto {
+  @ApiProperty({ enum: ['APPROVED', 'REJECTED'] })
+  @IsIn(['APPROVED', 'REJECTED'])
+  status!: 'APPROVED' | 'REJECTED';
+
+  @ApiPropertyOptional({ example: 'Document illisible' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+}
+
+export class AdminReviewPharmacyDocumentResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: PharmacyDocumentStatusValue })
+  status!: PharmacyDocumentStatusValue;
+}
 
 export enum PharmacySuspensionReasonValue {
   EXPIRED_LICENSE = 'EXPIRED_LICENSE',
@@ -79,4 +103,7 @@ export class AdminPharmacyDetailDto {
 
   @ApiProperty({ type: String, nullable: true, example: null })
   suspensionCustomReason!: string | null;
+
+  @ApiPropertyOptional({ type: [PharmacyDossierDocumentDto] })
+  documents?: PharmacyDossierDocumentDto[];
 }

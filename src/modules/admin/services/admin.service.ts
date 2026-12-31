@@ -14,6 +14,8 @@ import type {
 } from '../dto/admin-dashboard.dto.js';
 import type {
   AdminPharmacyDetailDto,
+  AdminReviewPharmacyDocumentDto,
+  AdminReviewPharmacyDocumentResponseDto,
   AdminSuspendPharmacyDto,
   PharmacySuspensionReasonValue,
 } from '../dto/admin-pharmacy-detail.dto.js';
@@ -289,7 +291,23 @@ export class AdminService {
       suspensionReasonCode:
         detail.suspensionReasonCode as PharmacySuspensionReasonValue | null,
       suspensionCustomReason: detail.suspensionCustomReason,
+      documents: detail.documents,
     };
+  }
+
+  reviewPharmacyDocument(
+    pharmacyId: string,
+    documentId: string,
+    adminUserId: string,
+    payload: AdminReviewPharmacyDocumentDto,
+  ): Promise<AdminReviewPharmacyDocumentResponseDto> {
+    return this.pharmaciesService.reviewPharmacyDocument({
+      pharmacyId,
+      documentId,
+      adminUserId,
+      status: payload.status,
+      reason: payload.reason,
+    });
   }
 
   suspendAdminPharmacy(

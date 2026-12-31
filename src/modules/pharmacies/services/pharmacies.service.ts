@@ -4,6 +4,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -66,6 +67,8 @@ function isOnpcUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class PharmaciesService {
+  private readonly logger = new Logger(PharmaciesService.name);
+
   constructor(
     @Inject(PHARMACIES_REPOSITORY)
     private readonly pharmaciesRepository: PharmaciesRepository,
@@ -618,11 +621,44 @@ export class PharmaciesService {
       });
     }
 
+    if (updated.previousStorageKey) {
+      const obsoleteKey = updated.previousStorageKey;
+      setTimeout(() => {
+        void this.objectStorage.deleteObject(obsoleteKey).catch((error) => {
+          this.logger.warn(
+            `Échec de suppression en arrière-plan du document S3 ${obsoleteKey}: ${
+              error instanceof Error ? error.message : String(error)
+            }`,
+          );
+        });
+      }, 0);
+    }
+
     return {
-      ...updated,
-      createdAt: updated.createdAt.toISOString(),
-      verifiedAt: updated.verifiedAt ? updated.verifiedAt.toISOString() : null,
+      ...updated.dossier,
+      createdAt: updated.dossier.createdAt.toISOString(),
+      verifiedAt: updated.dossier.verifiedAt
+        ? updated.dossier.verifiedAt.toISOString()
+        : null,
     };
+  }
+
+  async reviewPharmacyDocument(input: {
+    pharmacyId: string;
+    documentId: string;
+    adminUserId: string;
+    status: 'APPROVED' | 'REJECTED';
+    reason?: string;
+  }): Promise<{ id: string; status: PharmacyDocumentStatusValue }> {
+    const result = await this.pharmaciesRepository.reviewPharmacyDocument(input);
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'PHARMACY_DOCUMENT_NOT_FOUND',
+        message: 'Document introuvable pour cette officine.',
+        details: {},
+      });
+    }
+    return { id: result.id, status: result.status };
   }
 }
 
