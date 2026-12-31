@@ -26,6 +26,15 @@ import {
   ScheduleTypeValue,
 } from '../dto/create-pharmacy.dto.js';
 import type { PharmacyDossierViewDto } from '../dto/pharmacy-dossier-view.dto.js';
+import {
+  InventoryStockStatusValue,
+  type AddPharmacyInventoryItemDto,
+  type AdjustPharmacyStockDto,
+  type CatalogSearchResponseDto,
+  type PharmacyInventoryItemDto,
+  type PharmacyInventoryListResponseDto,
+  type UpdatePharmacyInventoryItemDto,
+} from '../dto/pharmacy-inventory.dto.js';
 import type {
   PharmacySchedulesResponseDto,
   UpdatePharmacySchedulesDto,
@@ -52,6 +61,7 @@ import {
   type AdminPharmacyStats,
   type PendingPharmacySummary,
   type PharmaciesRepository,
+  type PharmacyInventoryRecord,
   type UserPharmacySummary,
 } from '../repositories/pharmacies.repository.js';
 
@@ -574,8 +584,8 @@ export class PharmaciesService {
         readyPickupsCount: 0,
       },
       modules: {
-        productsCount: 0,
-        lowStockAlertsCount: 0,
+        productsCount: workspace.productsCount,
+        lowStockAlertsCount: workspace.lowStockAlertsCount,
         membersCount: workspace.membersCount,
       },
       pendingReservations: [],
@@ -850,6 +860,230 @@ export class PharmaciesService {
 
     return this.getPharmacyTeam(pharmacyId, actorUserId);
   }
+
+  async listPharmacyInventory(
+    pharmacyId: string,
+    query?: string,
+    statusFilter?: string,
+  ): Promise<PharmacyInventoryListResponseDto> {
+    const records =
+      await this.pharmaciesRepository.findPharmacyInventory(pharmacyId);
+    const mapped = records.map(mapInventoryRecordToDto);
+
+    const lowStockCount = mapped.filter(
+      (i) => i.stockStatus === InventoryStockStatusValue.LOW,
+    ).length;
+    const outOfStockCount = mapped.filter(
+      (i) => i.stockStatus === InventoryStockStatusValue.OUT,
+    ).length;
+
+    const needle = query?.trim().toLowerCase() ?? '';
+    const normalizedFilter = statusFilter?.trim().toLowerCase() ?? 'all';
+
+    const items = mapped.filter((item) => {
+      if (needle) {
+        const hay = `${item.brandName} ${item.dci} ${item.internalRef ?? ''}`.toLowerCase();
+        if (!hay.includes(needle)) {
+          return false;
+        }
+      }
+      if (normalizedFilter === 'available') {
+        return item.quantityAvailable > 0;
+      }
+      if (normalizedFilter === 'low') {
+        return item.stockStatus === InventoryStockStatusValue.LOW;
+      }
+      if (normalizedFilter === 'out') {
+        return item.stockStatus === InventoryStockStatusValue.OUT;
+      }
+      return true;
+    });
+
+    return {
+      pharmacyId,
+      total: mapped.length,
+      lowStockCount,
+      outOfStockCount,
+      items,
+    };
+  }
+
+  async getPharmacyInventoryItem(
+    pharmacyId: string,
+    itemId: string,
+  ): Promise<PharmacyInventoryItemDto> {
+    const record =
+      await this.pharmaciesRepository.findPharmacyInventoryItemById(
+        pharmacyId,
+        itemId,
+      );
+    if (!record) {
+      throw new NotFoundException({
+        code: 'INVENTORY_ITEM_NOT_FOUND',
+        message: "Produit introuvable dans l'inventaire de cette officine.",
+        details: {},
+      });
+    }
+    return mapInventoryRecordToDto(record);
+  }
+
+  async searchCentralCatalogForPharmacy(
+    pharmacyId: string,
+    query: string,
+  ): Promise<CatalogSearchResponseDto> {
+    const items =
+      await this.pharmaciesRepository.searchCentralCatalogForPharmacy(
+        pharmacyId,
+        query,
+      );
+    return { items };
+  }
+
+  async addPharmacyInventoryItem(
+    pharmacyId: string,
+    actorUserId: string,
+    payload: AddPharmacyInventoryItemDto,
+  ): Promise<PharmacyInventoryItemDto> {
+    const result = await this.pharmaciesRepository.addPharmacyInventoryItem({
+      pharmacyId,
+      actorUserId,
+      medicineId: payload.medicineId,
+      priceFcfa: payload.priceFcfa,
+      quantityOnHand: payload.quantityOnHand,
+      lowStockThreshold: payload.lowStockThreshold ?? 5,
+      internalRef: payload.internalRef ?? null,
+    });
+
+    if (result.kind === 'medicine-not-found') {
+      throw new NotFoundException({
+        code: 'CATALOG_MEDICINE_NOT_FOUND',
+        message: 'Médicament introuvable dans le catalogue central.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'already-exists') {
+      throw new ConflictException({
+        code: 'INVENTORY_ITEM_ALREADY_EXISTS',
+        message: "Ce médicament figure déjà dans l'inventaire de l'officine.",
+        details: {},
+      });
+    }
+
+    return mapInventoryRecordToDto(result.item);
+  }
+
+  async updatePharmacyInventoryItem(
+    pharmacyId: string,
+    itemId: string,
+    actorUserId: string,
+    payload: UpdatePharmacyInventoryItemDto,
+  ): Promise<PharmacyInventoryItemDto> {
+    const result = await this.pharmaciesRepository.updatePharmacyInventoryItem({
+      pharmacyId,
+      itemId,
+      actorUserId,
+      priceFcfa: payload.priceFcfa,
+      quantityOnHand: payload.quantityOnHand,
+      lowStockThreshold: payload.lowStockThreshold,
+      internalRef: payload.internalRef,
+    });
+
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'INVENTORY_ITEM_NOT_FOUND',
+        message: "Produit introuvable dans l'inventaire de cette officine.",
+        details: {},
+      });
+    }
+
+    if (result.kind === 'below-reserved') {
+      throw new UnprocessableEntityException({
+        code: 'STOCK_BELOW_RESERVED',
+        message:
+          'Le stock physique ne peut pas être inférieur au stock actuellement réservé.',
+        details: { quantityReserved: result.quantityReserved },
+      });
+    }
+
+    return mapInventoryRecordToDto(result.item);
+  }
+
+  async adjustPharmacyStock(
+    pharmacyId: string,
+    itemId: string,
+    actorUserId: string,
+    payload: AdjustPharmacyStockDto,
+  ): Promise<PharmacyInventoryItemDto> {
+    return this.updatePharmacyInventoryItem(pharmacyId, itemId, actorUserId, {
+      quantityOnHand: payload.quantityOnHand,
+    });
+  }
+
+  async removePharmacyInventoryItem(
+    pharmacyId: string,
+    itemId: string,
+    actorUserId: string,
+  ): Promise<void> {
+    const result = await this.pharmaciesRepository.removePharmacyInventoryItem({
+      pharmacyId,
+      itemId,
+      actorUserId,
+    });
+
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'INVENTORY_ITEM_NOT_FOUND',
+        message: "Produit introuvable dans l'inventaire de cette officine.",
+        details: {},
+      });
+    }
+
+    if (result.kind === 'has-reserved') {
+      throw new ConflictException({
+        code: 'INVENTORY_ITEM_HAS_RESERVED_STOCK',
+        message:
+          'Impossible de supprimer un produit ayant des réservations en cours.',
+        details: { quantityReserved: result.quantityReserved },
+      });
+    }
+  }
+}
+
+function mapInventoryRecordToDto(
+  record: PharmacyInventoryRecord,
+): PharmacyInventoryItemDto {
+  const quantityAvailable = Math.max(
+    0,
+    record.quantityOnHand - record.quantityReserved,
+  );
+  const stockStatus =
+    quantityAvailable === 0
+      ? InventoryStockStatusValue.OUT
+      : quantityAvailable <= record.lowStockThreshold
+        ? InventoryStockStatusValue.LOW
+        : InventoryStockStatusValue.AVAILABLE;
+
+  return {
+    id: record.id,
+    pharmacyId: record.pharmacyId,
+    medicineId: record.medicineId,
+    brandName: record.brandName,
+    dci: record.dci,
+    dosage: record.dosage,
+    form: record.form,
+    laboratory: record.laboratory,
+    packaging: record.packaging,
+    requiresPrescription: record.requiresPrescription,
+    internalRef: record.internalRef,
+    priceFcfa: record.priceFcfa,
+    quantityOnHand: record.quantityOnHand,
+    quantityReserved: record.quantityReserved,
+    quantityAvailable,
+    lowStockThreshold: record.lowStockThreshold,
+    stockStatus,
+    updatedAt: record.updatedAt.toISOString(),
+  };
 }
 
 const WEEKDAY_MAP: Record<string, DayOfWeekValue> = {

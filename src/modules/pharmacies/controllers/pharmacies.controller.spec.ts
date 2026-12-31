@@ -153,6 +153,12 @@ describe('PharmaciesController', () => {
       addPharmacyMember: vi.fn(async () => ({ kind: 'user-not-found' as const })),
       updatePharmacyMemberRole: vi.fn(async () => ({ kind: 'not-found' as const })),
       removePharmacyMember: vi.fn(async () => ({ kind: 'not-found' as const })),
+      findPharmacyInventory: vi.fn(async () => []),
+      findPharmacyInventoryItemById: vi.fn(async () => null),
+      searchCentralCatalogForPharmacy: vi.fn(async () => []),
+      addPharmacyInventoryItem: vi.fn(async () => ({ kind: 'medicine-not-found' as const })),
+      updatePharmacyInventoryItem: vi.fn(async () => ({ kind: 'not-found' as const })),
+      removePharmacyInventoryItem: vi.fn(async () => ({ kind: 'not-found' as const })),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
@@ -428,6 +434,8 @@ describe('PharmaciesController', () => {
           },
         ],
         membersCount: 3,
+        productsCount: 0,
+        lowStockAlertsCount: 0,
       }));
 
       const response = await request(app.getHttpServer())
@@ -768,6 +776,171 @@ describe('PharmaciesController', () => {
         .delete(`/api/v1/pharmacies/${PHARMACY_ID}/team/${MEMBER_ID}`)
         .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
         .expect(200);
+    });
+  });
+
+  describe('Inventory & stock endpoints', () => {
+    const PHARMACY_ID = '22222222-2222-4222-8222-222222222222';
+    const MEDICINE_ID = '55555555-5555-4555-8555-555555555555';
+    const ITEM_ID = '66666666-6666-4666-8666-666666666666';
+    const baseInventoryRecord = {
+      id: ITEM_ID,
+      pharmacyId: PHARMACY_ID,
+      medicineId: MEDICINE_ID,
+      brandName: 'Doliprane 1000 mg',
+      dci: 'Paracétamol',
+      dosage: '1000 mg',
+      form: 'Comprimé',
+      laboratory: 'Sanofi',
+      packaging: 'Boîte de 8 comprimés',
+      requiresPrescription: false,
+      internalRef: 'ANT-012',
+      priceFcfa: 2850,
+      quantityOnHand: 24,
+      quantityReserved: 2,
+      lowStockThreshold: 5,
+      updatedAt: new Date('2026-12-31T10:00:00.000Z'),
+    };
+
+    it('lists inventory items with computed quantityAvailable and stockStatus', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.STAFF,
+      }));
+      pharmaciesRepository.findPharmacyInventory = vi.fn(async () => [
+        baseInventoryRecord,
+      ]);
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/inventory`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+
+      expect(res.body.total).toBe(1);
+      expect(res.body.lowStockCount).toBe(0);
+      expect(res.body.items[0].quantityAvailable).toBe(22);
+      expect(res.body.items[0].stockStatus).toBe('AVAILABLE');
+    });
+
+    it('searches the central catalog and marks alreadyInInventory items', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.PHARMACIST,
+      }));
+      pharmaciesRepository.searchCentralCatalogForPharmacy = vi.fn(async () => [
+        {
+          id: MEDICINE_ID,
+          brandName: 'Doliprane 1000 mg',
+          dci: 'Paracétamol',
+          dosage: '1000 mg',
+          form: 'Comprimé',
+          laboratory: 'Sanofi',
+          packaging: 'Boîte de 8 comprimés',
+          requiresPrescription: false,
+          alreadyInInventory: false,
+        },
+      ]);
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/inventory/catalog-search?q=Doliprane`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+
+      expect(res.body.items).toHaveLength(1);
+      expect(res.body.items[0].brandName).toBe('Doliprane 1000 mg');
+      expect(res.body.items[0].alreadyInInventory).toBe(false);
+    });
+
+    it('adds, updates, and adjusts stock for an inventory item', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.OWNER,
+      }));
+      pharmaciesRepository.addPharmacyInventoryItem = vi.fn(async () => ({
+        kind: 'ok' as const,
+        item: baseInventoryRecord,
+      }));
+      pharmaciesRepository.updatePharmacyInventoryItem = vi.fn(async () => ({
+        kind: 'ok' as const,
+        item: {
+          ...baseInventoryRecord,
+          quantityOnHand: 30,
+          priceFcfa: 2900,
+        },
+      }));
+
+      const created = await request(app.getHttpServer())
+        .post(`/api/v1/pharmacies/${PHARMACY_ID}/inventory`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({
+          medicineId: MEDICINE_ID,
+          priceFcfa: 2850,
+          quantityOnHand: 24,
+          lowStockThreshold: 5,
+          internalRef: 'ANT-012',
+        })
+        .expect(201);
+
+      expect(created.body.id).toBe(ITEM_ID);
+
+      const updated = await request(app.getHttpServer())
+        .patch(`/api/v1/pharmacies/${PHARMACY_ID}/inventory/${ITEM_ID}`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ priceFcfa: 2900, quantityOnHand: 30 })
+        .expect(200);
+
+      expect(updated.body.priceFcfa).toBe(2900);
+      expect(updated.body.quantityAvailable).toBe(28);
+
+      const adjusted = await request(app.getHttpServer())
+        .patch(`/api/v1/pharmacies/${PHARMACY_ID}/inventory/${ITEM_ID}/stock`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ quantityOnHand: 30 })
+        .expect(200);
+
+      expect(adjusted.body.quantityOnHand).toBe(30);
+    });
+
+    it('rejects adjusting stock below reserved quantity with 422', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.PHARMACIST,
+      }));
+      pharmaciesRepository.updatePharmacyInventoryItem = vi.fn(async () => ({
+        kind: 'below-reserved' as const,
+        quantityReserved: 4,
+      }));
+
+      const res = await request(app.getHttpServer())
+        .patch(`/api/v1/pharmacies/${PHARMACY_ID}/inventory/${ITEM_ID}/stock`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ quantityOnHand: 2 })
+        .expect(422);
+
+      expect(res.body.code).toBe('STOCK_BELOW_RESERVED');
+    });
+
+    it('rejects removing an item with active reservations with 409', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.OWNER,
+      }));
+      pharmaciesRepository.removePharmacyInventoryItem = vi.fn(async () => ({
+        kind: 'has-reserved' as const,
+        quantityReserved: 2,
+      }));
+
+      const res = await request(app.getHttpServer())
+        .delete(`/api/v1/pharmacies/${PHARMACY_ID}/inventory/${ITEM_ID}`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(409);
+
+      expect(res.body.code).toBe('INVENTORY_ITEM_HAS_RESERVED_STOCK');
     });
   });
 });

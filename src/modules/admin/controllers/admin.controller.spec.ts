@@ -78,6 +78,12 @@ describe('AdminController', () => {
       addPharmacyMember: vi.fn(async () => ({ kind: 'user-not-found' as const })),
       updatePharmacyMemberRole: vi.fn(async () => ({ kind: 'not-found' as const })),
       removePharmacyMember: vi.fn(async () => ({ kind: 'not-found' as const })),
+      findPharmacyInventory: vi.fn(async () => []),
+      findPharmacyInventoryItemById: vi.fn(async () => null),
+      searchCentralCatalogForPharmacy: vi.fn(async () => []),
+      addPharmacyInventoryItem: vi.fn(async () => ({ kind: 'medicine-not-found' as const })),
+      updatePharmacyInventoryItem: vi.fn(async () => ({ kind: 'not-found' as const })),
+      removePharmacyInventoryItem: vi.fn(async () => ({ kind: 'not-found' as const })),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 3,
         activeCount: 142,

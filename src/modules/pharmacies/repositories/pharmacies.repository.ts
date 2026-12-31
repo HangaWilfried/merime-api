@@ -166,6 +166,39 @@ export interface PharmacyWorkspaceRecord {
     closeTime: string;
   }>;
   membersCount: number;
+  productsCount: number;
+  lowStockAlertsCount: number;
+}
+
+export interface PharmacyInventoryRecord {
+  id: string;
+  pharmacyId: string;
+  medicineId: string;
+  brandName: string;
+  dci: string;
+  dosage: string;
+  form: string;
+  laboratory: string;
+  packaging: string;
+  requiresPrescription: boolean;
+  internalRef: string | null;
+  priceFcfa: number;
+  quantityOnHand: number;
+  quantityReserved: number;
+  lowStockThreshold: number;
+  updatedAt: Date;
+}
+
+export interface CatalogMedicineOptionRecord {
+  id: string;
+  brandName: string;
+  dci: string;
+  dosage: string;
+  form: string;
+  laboratory: string;
+  packaging: string;
+  requiresPrescription: boolean;
+  alreadyInInventory: boolean;
 }
 
 export interface PharmacyDossierViewRecord {
@@ -273,6 +306,50 @@ export interface PharmaciesRepository {
     | { kind: 'ok' }
     | { kind: 'not-found' }
     | { kind: 'owner-protected' }
+  >;
+  findPharmacyInventory(pharmacyId: string): Promise<PharmacyInventoryRecord[]>;
+  findPharmacyInventoryItemById(
+    pharmacyId: string,
+    itemId: string,
+  ): Promise<PharmacyInventoryRecord | null>;
+  searchCentralCatalogForPharmacy(
+    pharmacyId: string,
+    query: string,
+  ): Promise<CatalogMedicineOptionRecord[]>;
+  addPharmacyInventoryItem(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    medicineId: string;
+    priceFcfa: number;
+    quantityOnHand: number;
+    lowStockThreshold: number;
+    internalRef: string | null;
+  }): Promise<
+    | { kind: 'ok'; item: PharmacyInventoryRecord }
+    | { kind: 'medicine-not-found' }
+    | { kind: 'already-exists' }
+  >;
+  updatePharmacyInventoryItem(input: {
+    pharmacyId: string;
+    itemId: string;
+    actorUserId: string;
+    priceFcfa?: number;
+    quantityOnHand?: number;
+    lowStockThreshold?: number;
+    internalRef?: string | null;
+  }): Promise<
+    | { kind: 'ok'; item: PharmacyInventoryRecord }
+    | { kind: 'not-found' }
+    | { kind: 'below-reserved'; quantityReserved: number }
+  >;
+  removePharmacyInventoryItem(input: {
+    pharmacyId: string;
+    itemId: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok' }
+    | { kind: 'not-found' }
+    | { kind: 'has-reserved'; quantityReserved: number }
   >;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
@@ -764,7 +841,7 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
     pharmacyId: string,
     userId: string,
   ): Promise<PharmacyWorkspaceRecord | null> {
-    const [member, schedules, membersAgg] = await Promise.all([
+    const [member, schedules, membersAgg, inventoryItems] = await Promise.all([
       this.prisma.db.orm.public.PharmacyMember.where({
         pharmacyId,
         userId,
@@ -777,11 +854,19 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       this.prisma.db.orm.public.PharmacyMember.where({
         pharmacyId,
       }).aggregate((agg) => ({ count: agg.count() })),
+      this.prisma.db.orm.public.PharmacyInventoryItem.where({
+        pharmacyId,
+      }).all(),
     ]);
 
     if (!member) {
       return null;
     }
+
+    const lowStockAlertsCount = inventoryItems.filter((item) => {
+      const available = Math.max(0, item.quantityOnHand - item.quantityReserved);
+      return available <= item.lowStockThreshold;
+    }).length;
 
     return {
       pharmacy: {
@@ -799,6 +884,8 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         closeTime: s.closeTime,
       })),
       membersCount: membersAgg.count,
+      productsCount: inventoryItems.length,
+      lowStockAlertsCount,
     };
   }
 
@@ -1227,6 +1314,334 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         metadata: {
           memberId: member.id,
           userId: member.userId,
+        },
+      });
+
+      return { kind: 'ok' };
+    });
+  }
+
+  async findPharmacyInventory(
+    pharmacyId: string,
+  ): Promise<PharmacyInventoryRecord[]> {
+    const items = await this.prisma.db.orm.public.PharmacyInventoryItem.where({
+      pharmacyId,
+    })
+      .include('medicine')
+      .orderBy((item) => item.updatedAt.desc())
+      .all();
+
+    return items.map((item) => ({
+      id: item.id,
+      pharmacyId: item.pharmacyId,
+      medicineId: item.medicineId,
+      brandName: item.medicine.brandName,
+      dci: item.medicine.dci,
+      dosage: item.medicine.dosage,
+      form: item.medicine.form,
+      laboratory: item.medicine.laboratory,
+      packaging: item.medicine.packaging,
+      requiresPrescription: item.medicine.requiresPrescription,
+      internalRef: item.internalRef,
+      priceFcfa: item.priceFcfa,
+      quantityOnHand: item.quantityOnHand,
+      quantityReserved: item.quantityReserved,
+      lowStockThreshold: item.lowStockThreshold,
+      updatedAt: item.updatedAt,
+    }));
+  }
+
+  async findPharmacyInventoryItemById(
+    pharmacyId: string,
+    itemId: string,
+  ): Promise<PharmacyInventoryRecord | null> {
+    const item = await this.prisma.db.orm.public.PharmacyInventoryItem.where({
+      id: itemId,
+      pharmacyId,
+    })
+      .include('medicine')
+      .first();
+
+    if (!item) {
+      return null;
+    }
+
+    return {
+      id: item.id,
+      pharmacyId: item.pharmacyId,
+      medicineId: item.medicineId,
+      brandName: item.medicine.brandName,
+      dci: item.medicine.dci,
+      dosage: item.medicine.dosage,
+      form: item.medicine.form,
+      laboratory: item.medicine.laboratory,
+      packaging: item.medicine.packaging,
+      requiresPrescription: item.medicine.requiresPrescription,
+      internalRef: item.internalRef,
+      priceFcfa: item.priceFcfa,
+      quantityOnHand: item.quantityOnHand,
+      quantityReserved: item.quantityReserved,
+      lowStockThreshold: item.lowStockThreshold,
+      updatedAt: item.updatedAt,
+    };
+  }
+
+  async searchCentralCatalogForPharmacy(
+    pharmacyId: string,
+    query: string,
+  ): Promise<CatalogMedicineOptionRecord[]> {
+    const [medicines, existing] = await Promise.all([
+      this.prisma.db.orm.public.Medicine.where({ isActive: true })
+        .orderBy((m) => m.brandName.asc())
+        .all(),
+      this.prisma.db.orm.public.PharmacyInventoryItem.where({
+        pharmacyId,
+      }).all(),
+    ]);
+
+    const existingIds = new Set(existing.map((e) => e.medicineId));
+    const needle = query.trim().toLowerCase();
+    const filtered = needle
+      ? medicines.filter(
+          (m) =>
+            m.brandName.toLowerCase().includes(needle) ||
+            m.dci.toLowerCase().includes(needle) ||
+            m.laboratory.toLowerCase().includes(needle),
+        )
+      : medicines;
+
+    return filtered.slice(0, 25).map((m) => ({
+      id: m.id,
+      brandName: m.brandName,
+      dci: m.dci,
+      dosage: m.dosage,
+      form: m.form,
+      laboratory: m.laboratory,
+      packaging: m.packaging,
+      requiresPrescription: m.requiresPrescription,
+      alreadyInInventory: existingIds.has(m.id),
+    }));
+  }
+
+  async addPharmacyInventoryItem(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    medicineId: string;
+    priceFcfa: number;
+    quantityOnHand: number;
+    lowStockThreshold: number;
+    internalRef: string | null;
+  }): Promise<
+    | { kind: 'ok'; item: PharmacyInventoryRecord }
+    | { kind: 'medicine-not-found' }
+    | { kind: 'already-exists' }
+  > {
+    return this.prisma.db.transaction(async (tx) => {
+      const medicine = await tx.orm.public.Medicine.where({
+        id: input.medicineId,
+        isActive: true,
+      }).first();
+
+      if (!medicine) {
+        return { kind: 'medicine-not-found' };
+      }
+
+      const existing = await tx.orm.public.PharmacyInventoryItem.where({
+        pharmacyId: input.pharmacyId,
+        medicineId: input.medicineId,
+      }).first();
+
+      if (existing) {
+        return { kind: 'already-exists' };
+      }
+
+      const created = await tx.orm.public.PharmacyInventoryItem.create({
+        pharmacyId: input.pharmacyId,
+        medicineId: input.medicineId,
+        internalRef: input.internalRef,
+        priceFcfa: input.priceFcfa,
+        quantityOnHand: input.quantityOnHand,
+        quantityReserved: 0,
+        lowStockThreshold: input.lowStockThreshold,
+      });
+
+      await tx.orm.public.StockMovement.create({
+        inventoryItemId: created.id,
+        actorId: input.actorUserId,
+        type: 'INITIAL',
+        quantityDelta: input.quantityOnHand,
+        quantityAfter: input.quantityOnHand,
+        note: 'Initialisation du stock',
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_INVENTORY_ADDED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          inventoryItemId: created.id,
+          medicineId: input.medicineId,
+        },
+      });
+
+      return {
+        kind: 'ok',
+        item: {
+          id: created.id,
+          pharmacyId: created.pharmacyId,
+          medicineId: created.medicineId,
+          brandName: medicine.brandName,
+          dci: medicine.dci,
+          dosage: medicine.dosage,
+          form: medicine.form,
+          laboratory: medicine.laboratory,
+          packaging: medicine.packaging,
+          requiresPrescription: medicine.requiresPrescription,
+          internalRef: created.internalRef,
+          priceFcfa: created.priceFcfa,
+          quantityOnHand: created.quantityOnHand,
+          quantityReserved: created.quantityReserved,
+          lowStockThreshold: created.lowStockThreshold,
+          updatedAt: created.updatedAt,
+        },
+      };
+    });
+  }
+
+  async updatePharmacyInventoryItem(input: {
+    pharmacyId: string;
+    itemId: string;
+    actorUserId: string;
+    priceFcfa?: number;
+    quantityOnHand?: number;
+    lowStockThreshold?: number;
+    internalRef?: string | null;
+  }): Promise<
+    | { kind: 'ok'; item: PharmacyInventoryRecord }
+    | { kind: 'not-found' }
+    | { kind: 'below-reserved'; quantityReserved: number }
+  > {
+    return this.prisma.db.transaction(async (tx) => {
+      const existing = await tx.orm.public.PharmacyInventoryItem.where({
+        id: input.itemId,
+        pharmacyId: input.pharmacyId,
+      })
+        .include('medicine')
+        .first();
+
+      if (!existing) {
+        return { kind: 'not-found' };
+      }
+
+      const nextQty = input.quantityOnHand ?? existing.quantityOnHand;
+      if (nextQty < existing.quantityReserved) {
+        return {
+          kind: 'below-reserved',
+          quantityReserved: existing.quantityReserved,
+        };
+      }
+
+      const nextPrice = input.priceFcfa ?? existing.priceFcfa;
+      const nextThreshold =
+        input.lowStockThreshold ?? existing.lowStockThreshold;
+      const nextRef =
+        input.internalRef !== undefined ? input.internalRef : existing.internalRef;
+
+      const updated = await tx.orm.public.PharmacyInventoryItem.where({
+        id: existing.id,
+      }).updateFirst({
+        priceFcfa: nextPrice,
+        quantityOnHand: nextQty,
+        lowStockThreshold: nextThreshold,
+        internalRef: nextRef,
+      });
+
+      const delta = nextQty - existing.quantityOnHand;
+      if (delta !== 0) {
+        await tx.orm.public.StockMovement.create({
+          inventoryItemId: existing.id,
+          actorId: input.actorUserId,
+          type: 'ADJUSTMENT',
+          quantityDelta: delta,
+          quantityAfter: nextQty,
+          note: 'Ajustement manuel',
+        });
+      }
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_INVENTORY_UPDATED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          inventoryItemId: existing.id,
+          quantityDelta: delta,
+        },
+      });
+
+      return {
+        kind: 'ok',
+        item: {
+          id: existing.id,
+          pharmacyId: existing.pharmacyId,
+          medicineId: existing.medicineId,
+          brandName: existing.medicine.brandName,
+          dci: existing.medicine.dci,
+          dosage: existing.medicine.dosage,
+          form: existing.medicine.form,
+          laboratory: existing.medicine.laboratory,
+          packaging: existing.medicine.packaging,
+          requiresPrescription: existing.medicine.requiresPrescription,
+          internalRef: nextRef,
+          priceFcfa: nextPrice,
+          quantityOnHand: nextQty,
+          quantityReserved: existing.quantityReserved,
+          lowStockThreshold: nextThreshold,
+          updatedAt: updated?.updatedAt ?? new Date(),
+        },
+      };
+    });
+  }
+
+  async removePharmacyInventoryItem(input: {
+    pharmacyId: string;
+    itemId: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok' }
+    | { kind: 'not-found' }
+    | { kind: 'has-reserved'; quantityReserved: number }
+  > {
+    return this.prisma.db.transaction(async (tx) => {
+      const existing = await tx.orm.public.PharmacyInventoryItem.where({
+        id: input.itemId,
+        pharmacyId: input.pharmacyId,
+      }).first();
+
+      if (!existing) {
+        return { kind: 'not-found' };
+      }
+
+      if (existing.quantityReserved > 0) {
+        return {
+          kind: 'has-reserved',
+          quantityReserved: existing.quantityReserved,
+        };
+      }
+
+      await tx.orm.public.PharmacyInventoryItem.where({
+        id: existing.id,
+      }).deleteFirst();
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_INVENTORY_REMOVED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          inventoryItemId: existing.id,
+          medicineId: existing.medicineId,
         },
       });
 

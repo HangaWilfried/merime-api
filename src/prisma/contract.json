@@ -24,12 +24,20 @@
       "model": "PharmacyDocument",
       "namespace": "public"
     },
+    "pharmacy_inventory_items": {
+      "model": "PharmacyInventoryItem",
+      "namespace": "public"
+    },
     "pharmacy_members": {
       "model": "PharmacyMember",
       "namespace": "public"
     },
     "pharmacy_schedules": {
       "model": "PharmacySchedule",
+      "namespace": "public"
+    },
+    "stock_movements": {
+      "model": "StockMovement",
       "namespace": "public"
     },
     "users": {
@@ -312,7 +320,23 @@
                 }
               }
             },
-            "relations": {},
+            "relations": {
+              "inventoryItems": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "medicineId"
+                  ]
+                },
+                "to": {
+                  "model": "PharmacyInventoryItem",
+                  "namespace": "public"
+                }
+              }
+            },
             "storage": {
               "fields": {
                 "brandName": {
@@ -469,6 +493,21 @@
                 },
                 "to": {
                   "model": "PharmacyDocument",
+                  "namespace": "public"
+                }
+              },
+              "inventoryItems": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "pharmacyId"
+                  ]
+                },
+                "to": {
+                  "model": "PharmacyInventoryItem",
                   "namespace": "public"
                 }
               },
@@ -674,6 +713,171 @@
               },
               "namespaceId": "public",
               "table": "pharmacy_documents"
+            }
+          },
+          "PharmacyInventoryItem": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "internalRef": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "lowStockThreshold": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "medicineId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "pharmacyId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "priceFcfa": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantityOnHand": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantityReserved": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {
+              "medicine": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "medicineId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Medicine",
+                  "namespace": "public"
+                }
+              },
+              "movements": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "inventoryItemId"
+                  ]
+                },
+                "to": {
+                  "model": "StockMovement",
+                  "namespace": "public"
+                }
+              },
+              "pharmacy": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "pharmacyId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Pharmacy",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "internalRef": {
+                  "column": "internalRef"
+                },
+                "lowStockThreshold": {
+                  "column": "lowStockThreshold"
+                },
+                "medicineId": {
+                  "column": "medicineId"
+                },
+                "pharmacyId": {
+                  "column": "pharmacyId"
+                },
+                "priceFcfa": {
+                  "column": "priceFcfa"
+                },
+                "quantityOnHand": {
+                  "column": "quantityOnHand"
+                },
+                "quantityReserved": {
+                  "column": "quantityReserved"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "pharmacy_inventory_items"
             }
           },
           "PharmacyMember": {
@@ -883,6 +1087,136 @@
               "table": "pharmacy_schedules"
             }
           },
+          "StockMovement": {
+            "fields": {
+              "actorId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "inventoryItemId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "note": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantityAfter": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "quantityDelta": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "type": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "typeName": "StockMovementType"
+                  }
+                }
+              }
+            },
+            "relations": {
+              "actor": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "actorId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "inventoryItem": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "inventoryItemId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PharmacyInventoryItem",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actorId": {
+                  "column": "actorId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "inventoryItemId": {
+                  "column": "inventoryItemId"
+                },
+                "note": {
+                  "column": "note"
+                },
+                "quantityAfter": {
+                  "column": "quantityAfter"
+                },
+                "quantityDelta": {
+                  "column": "quantityDelta"
+                },
+                "type": {
+                  "column": "type"
+                }
+              },
+              "namespaceId": "public",
+              "table": "stock_movements"
+            }
+          },
           "User": {
             "fields": {
               "avatarStorageKey": {
@@ -1017,6 +1351,21 @@
                   "model": "AuthSession",
                   "namespace": "public"
                 }
+              },
+              "stockMovements": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "actorId"
+                  ]
+                },
+                "to": {
+                  "model": "StockMovement",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -1137,6 +1486,18 @@
                 "GUARD"
               ],
               "typeName": "ScheduleType"
+            },
+            "StockMovementType": {
+              "kind": "postgres-enum",
+              "members": [
+                "INITIAL",
+                "ADJUSTMENT",
+                "IMPORT",
+                "RESERVATION_HOLD",
+                "RESERVATION_RELEASE",
+                "RESERVATION_DISPENSE"
+              ],
+              "typeName": "StockMovementType"
             }
           },
           "table": {
@@ -1677,6 +2038,156 @@
               },
               "uniques": []
             },
+            "pharmacy_inventory_items": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "internalRef": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "lowStockThreshold": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 5
+                  },
+                  "nullable": false
+                },
+                "medicineId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "pharmacyId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "priceFcfa": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "quantityOnHand": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "quantityReserved": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "pharmacy_inventory_items_medicineId_idx"
+                  },
+                  "onDelete": "restrict",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "medicineId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pharmacy_inventory_items"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "medicines"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "pharmacy_inventory_items_pharmacyId_idx"
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "pharmacyId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pharmacy_inventory_items"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pharmacies"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "medicineId"
+                  ],
+                  "name": "pharmacy_inventory_items_medicineId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "pharmacyId"
+                  ],
+                  "name": "pharmacy_inventory_items_pharmacyId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "pharmacyId",
+                    "medicineId"
+                  ],
+                  "name": "pharmacy_inventory_items_pharmacyId_medicineId_key",
+                  "unique": true
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "pharmacy_members": {
               "columns": {
                 "createdAt": {
@@ -1892,6 +2403,122 @@
               },
               "uniques": []
             },
+            "stock_movements": {
+              "columns": {
+                "actorId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "inventoryItemId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "note": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "quantityAfter": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "quantityDelta": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "type": {
+                  "codecId": "pg/enum@1",
+                  "dataType": "pg/enum",
+                  "nullable": false,
+                  "typeParams": {
+                    "typeName": "StockMovementType"
+                  },
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "StockMovementType",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "stock_movements_inventoryItemId_idx"
+                  },
+                  "onDelete": "cascade",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "inventoryItemId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "stock_movements"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "pharmacy_inventory_items"
+                  }
+                },
+                {
+                  "onDelete": "setNull",
+                  "onUpdate": "cascade",
+                  "source": {
+                    "columns": [
+                      "actorId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "stock_movements"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "inventoryItemId"
+                  ],
+                  "name": "stock_movements_inventoryItemId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "users": {
               "columns": {
                 "avatarStorageKey": {
@@ -2054,6 +2681,17 @@
                 "REGULAR",
                 "GUARD"
               ]
+            },
+            "StockMovementType": {
+              "kind": "valueSet",
+              "values": [
+                "INITIAL",
+                "ADJUSTMENT",
+                "IMPORT",
+                "RESERVATION_HOLD",
+                "RESERVATION_RELEASE",
+                "RESERVATION_DISPENSE"
+              ]
             }
           }
         },
@@ -2061,10 +2699,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "cadf7e46e2a276f980ebbb51478ea13b81df1a4bcdcf5d35ca56448c807da7c2"
+    "storageHash": "8f7340e5c470cd273a9e3dedcd1c5d267e30d6766cbef0ff29f201721c0fa7a6"
   },
   "execution": {
-    "executionHash": "af71fb71796b44293e7ee96d90b8e428db6e8629142d628ebe7b984aa67297b1",
+    "executionHash": "6a889e08e4b97c900ba249426e222485399c5915201919bc2ab88732ee9313ea",
     "mutations": {
       "defaults": [
         {
@@ -2243,6 +2881,52 @@
             }
           },
           "ref": {
+            "entry": "pharmacy_inventory_items",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "pharmacy_inventory_items",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "pharmacy_inventory_items",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
             "entry": "pharmacy_members",
             "field": "createdAt",
             "namespace": "public"
@@ -2280,6 +2964,31 @@
           },
           "ref": {
             "entry": "pharmacy_schedules",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "stock_movements",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "stock_movements",
             "field": "id",
             "namespace": "public"
           }

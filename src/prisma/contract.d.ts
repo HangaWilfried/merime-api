@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'cadf7e46e2a276f980ebbb51478ea13b81df1a4bcdcf5d35ca56448c807da7c2'>;
+  StorageHashBase<'8f7340e5c470cd273a9e3dedcd1c5d267e30d6766cbef0ff29f201721c0fa7a6'>;
 export type ExecutionHash =
-  ExecutionHashBase<'af71fb71796b44293e7ee96d90b8e428db6e8629142d628ebe7b984aa67297b1'>;
+  ExecutionHashBase<'6a889e08e4b97c900ba249426e222485399c5915201919bc2ab88732ee9313ea'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -341,6 +341,24 @@ type FieldTypeOverrides = {
           readonly input: 'REGULAR' | 'GUARD';
         };
       };
+      readonly StockMovement: {
+        readonly type: {
+          readonly output:
+            | 'INITIAL'
+            | 'ADJUSTMENT'
+            | 'IMPORT'
+            | 'RESERVATION_HOLD'
+            | 'RESERVATION_RELEASE'
+            | 'RESERVATION_DISPENSE';
+          readonly input:
+            | 'INITIAL'
+            | 'ADJUSTMENT'
+            | 'IMPORT'
+            | 'RESERVATION_HOLD'
+            | 'RESERVATION_RELEASE'
+            | 'RESERVATION_DISPENSE';
+        };
+      };
       readonly User: {
         readonly platformRole: {
           readonly output: 'USER' | 'ADMIN';
@@ -413,6 +431,24 @@ type ColumnTypeOverrides = {
       };
       readonly type: { readonly output: 'REGULAR' | 'GUARD'; readonly input: 'REGULAR' | 'GUARD' };
     };
+    readonly stock_movements: {
+      readonly type: {
+        readonly output:
+          | 'INITIAL'
+          | 'ADJUSTMENT'
+          | 'IMPORT'
+          | 'RESERVATION_HOLD'
+          | 'RESERVATION_RELEASE'
+          | 'RESERVATION_DISPENSE';
+        readonly input:
+          | 'INITIAL'
+          | 'ADJUSTMENT'
+          | 'IMPORT'
+          | 'RESERVATION_HOLD'
+          | 'RESERVATION_RELEASE'
+          | 'RESERVATION_DISPENSE';
+      };
+    };
     readonly users: {
       readonly platformRole: {
         readonly output: 'USER' | 'ADMIN';
@@ -469,7 +505,8 @@ export namespace Models {
     packaging: FieldOutputTypes['public']['Medicine']['packaging'];
     requiresPrescription: FieldOutputTypes['public']['Medicine']['requiresPrescription'];
     updatedAt: FieldOutputTypes['public']['Medicine']['updatedAt'];
-    readonly [RelationKeys]?: never;
+    inventoryItems: public_PharmacyInventoryItem[];
+    readonly [RelationKeys]?: 'inventoryItems';
   };
   export type public_Pharmacy = {
     city: FieldOutputTypes['public']['Pharmacy']['city'];
@@ -486,9 +523,10 @@ export namespace Models {
     status: FieldOutputTypes['public']['Pharmacy']['status'];
     updatedAt: FieldOutputTypes['public']['Pharmacy']['updatedAt'];
     documents: public_PharmacyDocument[];
+    inventoryItems: public_PharmacyInventoryItem[];
     members: public_PharmacyMember[];
     schedules: public_PharmacySchedule[];
-    readonly [RelationKeys]?: 'documents' | 'members' | 'schedules';
+    readonly [RelationKeys]?: 'documents' | 'inventoryItems' | 'members' | 'schedules';
   };
   export type public_PharmacyDocument = {
     createdAt: FieldOutputTypes['public']['PharmacyDocument']['createdAt'];
@@ -502,6 +540,22 @@ export namespace Models {
     type: FieldOutputTypes['public']['PharmacyDocument']['type'];
     pharmacy: public_Pharmacy;
     readonly [RelationKeys]?: 'pharmacy';
+  };
+  export type public_PharmacyInventoryItem = {
+    createdAt: FieldOutputTypes['public']['PharmacyInventoryItem']['createdAt'];
+    id: FieldOutputTypes['public']['PharmacyInventoryItem']['id'];
+    internalRef: FieldOutputTypes['public']['PharmacyInventoryItem']['internalRef'];
+    lowStockThreshold: FieldOutputTypes['public']['PharmacyInventoryItem']['lowStockThreshold'];
+    medicineId: FieldOutputTypes['public']['PharmacyInventoryItem']['medicineId'];
+    pharmacyId: FieldOutputTypes['public']['PharmacyInventoryItem']['pharmacyId'];
+    priceFcfa: FieldOutputTypes['public']['PharmacyInventoryItem']['priceFcfa'];
+    quantityOnHand: FieldOutputTypes['public']['PharmacyInventoryItem']['quantityOnHand'];
+    quantityReserved: FieldOutputTypes['public']['PharmacyInventoryItem']['quantityReserved'];
+    updatedAt: FieldOutputTypes['public']['PharmacyInventoryItem']['updatedAt'];
+    medicine: public_Medicine;
+    movements: public_StockMovement[];
+    pharmacy: public_Pharmacy;
+    readonly [RelationKeys]?: 'medicine' | 'movements' | 'pharmacy';
   };
   export type public_PharmacyMember = {
     createdAt: FieldOutputTypes['public']['PharmacyMember']['createdAt'];
@@ -524,6 +578,19 @@ export namespace Models {
     pharmacy: public_Pharmacy;
     readonly [RelationKeys]?: 'pharmacy';
   };
+  export type public_StockMovement = {
+    actorId: FieldOutputTypes['public']['StockMovement']['actorId'];
+    createdAt: FieldOutputTypes['public']['StockMovement']['createdAt'];
+    id: FieldOutputTypes['public']['StockMovement']['id'];
+    inventoryItemId: FieldOutputTypes['public']['StockMovement']['inventoryItemId'];
+    note: FieldOutputTypes['public']['StockMovement']['note'];
+    quantityAfter: FieldOutputTypes['public']['StockMovement']['quantityAfter'];
+    quantityDelta: FieldOutputTypes['public']['StockMovement']['quantityDelta'];
+    type: FieldOutputTypes['public']['StockMovement']['type'];
+    actor: public_User | null;
+    inventoryItem: public_PharmacyInventoryItem;
+    readonly [RelationKeys]?: 'actor' | 'inventoryItem';
+  };
   export type public_User = {
     avatarStorageKey: FieldOutputTypes['public']['User']['avatarStorageKey'];
     city: FieldOutputTypes['public']['User']['city'];
@@ -539,7 +606,8 @@ export namespace Models {
     auditLogs: public_AuditLog[];
     memberships: public_PharmacyMember[];
     sessions: public_AuthSession[];
-    readonly [RelationKeys]?: 'auditLogs' | 'memberships' | 'sessions';
+    stockMovements: public_StockMovement[];
+    readonly [RelationKeys]?: 'auditLogs' | 'memberships' | 'sessions' | 'stockMovements';
   };
 }
 
@@ -550,8 +618,10 @@ export declare const models: {
     Medicine: Models.public_Medicine;
     Pharmacy: Models.public_Pharmacy;
     PharmacyDocument: Models.public_PharmacyDocument;
+    PharmacyInventoryItem: Models.public_PharmacyInventoryItem;
     PharmacyMember: Models.public_PharmacyMember;
     PharmacySchedule: Models.public_PharmacySchedule;
+    StockMovement: Models.public_StockMovement;
     User: Models.public_User;
   };
 };
@@ -1025,6 +1095,130 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly pharmacy_inventory_items: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly internalRef: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly lowStockThreshold: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 5>;
+                  };
+                  readonly many: false;
+                };
+                readonly medicineId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly pharmacyId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly priceFcfa: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly quantityOnHand: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly quantityReserved: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 0>;
+                  };
+                  readonly many: false;
+                };
+                readonly updatedAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'pharmacy_inventory_items_medicineId_idx';
+                  readonly columns: readonly ['medicineId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'pharmacy_inventory_items_pharmacyId_idx';
+                  readonly columns: readonly ['pharmacyId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'pharmacy_inventory_items_pharmacyId_medicineId_key';
+                  readonly columns: readonly ['pharmacyId', 'medicineId'];
+                  readonly unique: true;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacy_inventory_items';
+                    readonly columns: readonly ['medicineId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'medicines';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacy_inventory_items';
+                    readonly columns: readonly ['pharmacyId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacies';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly pharmacy_members: {
               columns: {
                 readonly createdAt: {
@@ -1175,6 +1369,96 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly stock_movements: {
+              columns: {
+                readonly actorId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly inventoryItemId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly note: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly quantityAfter: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly quantityDelta: {
+                  readonly dataType: 'pg/int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly type: {
+                  readonly dataType: 'pg/enum';
+                  readonly codecId: 'pg/enum@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly typeName: 'StockMovementType' };
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [];
+              indexes: readonly [
+                {
+                  readonly name: 'stock_movements_inventoryItemId_idx';
+                  readonly columns: readonly ['inventoryItemId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'stock_movements';
+                    readonly columns: readonly ['inventoryItemId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'pharmacy_inventory_items';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'stock_movements';
+                    readonly columns: readonly ['actorId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'users';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly users: {
               columns: {
                 readonly avatarStorageKey: {
@@ -1314,6 +1598,17 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['REGULAR', 'GUARD'];
             };
+            readonly StockMovementType: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'INITIAL',
+                'ADJUSTMENT',
+                'IMPORT',
+                'RESERVATION_HOLD',
+                'RESERVATION_RELEASE',
+                'RESERVATION_DISPENSE',
+              ];
+            };
           };
         };
       };
@@ -1336,6 +1631,10 @@ type ContractBase = Omit<
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PharmacyDocument';
     };
+    readonly pharmacy_inventory_items: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'PharmacyInventoryItem';
+    };
     readonly pharmacy_members: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PharmacyMember';
@@ -1343,6 +1642,10 @@ type ContractBase = Omit<
     readonly pharmacy_schedules: {
       readonly namespace: 'public' & NamespaceId;
       readonly model: 'PharmacySchedule';
+    };
+    readonly stock_movements: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'StockMovement';
     };
     readonly users: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
   };
@@ -1519,7 +1822,19 @@ type ContractBase = Omit<
                 };
               };
             };
-            readonly relations: Record<string, never>;
+            readonly relations: {
+              readonly inventoryItems: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PharmacyInventoryItem';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['medicineId'];
+                };
+              };
+            };
             readonly storage: {
               readonly table: 'medicines';
               readonly namespaceId: 'public';
@@ -1610,6 +1925,17 @@ type ContractBase = Omit<
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
                   readonly model: 'PharmacyDocument';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['pharmacyId'];
+                };
+              };
+              readonly inventoryItems: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PharmacyInventoryItem';
                 };
                 readonly cardinality: '1:N';
                 readonly on: {
@@ -1738,6 +2064,111 @@ type ContractBase = Omit<
                 readonly status: { readonly column: 'status' };
                 readonly storageKey: { readonly column: 'storageKey' };
                 readonly type: { readonly column: 'type' };
+              };
+            };
+          };
+          readonly PharmacyInventoryItem: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly internalRef: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly lowStockThreshold: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly medicineId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly pharmacyId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly priceFcfa: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly quantityOnHand: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly quantityReserved: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+            };
+            readonly relations: {
+              readonly medicine: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Medicine';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['medicineId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly movements: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'StockMovement';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['inventoryItemId'];
+                };
+              };
+              readonly pharmacy: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Pharmacy';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['pharmacyId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'pharmacy_inventory_items';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly internalRef: { readonly column: 'internalRef' };
+                readonly lowStockThreshold: { readonly column: 'lowStockThreshold' };
+                readonly medicineId: { readonly column: 'medicineId' };
+                readonly pharmacyId: { readonly column: 'pharmacyId' };
+                readonly priceFcfa: { readonly column: 'priceFcfa' };
+                readonly quantityOnHand: { readonly column: 'quantityOnHand' };
+                readonly quantityReserved: { readonly column: 'quantityReserved' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -1878,6 +2309,87 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly StockMovement: {
+            readonly fields: {
+              readonly actorId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly inventoryItemId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly note: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly quantityAfter: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly quantityDelta: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly type: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/enum@1';
+                  readonly typeParams: { readonly typeName: 'StockMovementType' };
+                };
+              };
+            };
+            readonly relations: {
+              readonly actor: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['actorId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+              readonly inventoryItem: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'PharmacyInventoryItem';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['inventoryItemId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'stock_movements';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly actorId: { readonly column: 'actorId' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly id: { readonly column: 'id' };
+                readonly inventoryItemId: { readonly column: 'inventoryItemId' };
+                readonly note: { readonly column: 'note' };
+                readonly quantityAfter: { readonly column: 'quantityAfter' };
+                readonly quantityDelta: { readonly column: 'quantityDelta' };
+                readonly type: { readonly column: 'type' };
+              };
+            };
+          };
           readonly User: {
             readonly fields: {
               readonly avatarStorageKey: {
@@ -1969,6 +2481,17 @@ type ContractBase = Omit<
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['userId'];
+                };
+              };
+              readonly stockMovements: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'StockMovement';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['actorId'];
                 };
               };
             };
@@ -2165,6 +2688,43 @@ type ContractBase = Omit<
             readonly params: { readonly precision: 3 };
           };
           readonly ref: {
+            readonly entry: 'pharmacy_inventory_items';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'pharmacy_inventory_items';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly onUpdate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'pharmacy_inventory_items';
+            readonly field: 'updatedAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
             readonly entry: 'pharmacy_members';
             readonly field: 'createdAt';
             readonly namespace: 'public';
@@ -2194,6 +2754,26 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'pharmacy_schedules';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'stock_movements';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv4'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'stock_movements';
             readonly field: 'id';
             readonly namespace: 'public';
           };

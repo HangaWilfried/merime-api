@@ -51,6 +51,15 @@ enum PharmacyDocumentStatus {
   REJECTED
 }
 
+enum StockMovementType {
+  INITIAL
+  ADJUSTMENT
+  IMPORT
+  RESERVATION_HOLD
+  RESERVATION_RELEASE
+  RESERVATION_DISPENSE
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -71,6 +80,7 @@ model User {
   sessions     AuthSession[]
   memberships  PharmacyMember[]
   auditLogs    AuditLog[]
+  stockMovements StockMovement[]
 
   @@map("users")
 }
@@ -105,6 +115,7 @@ model Pharmacy {
   members        PharmacyMember[]
   schedules      PharmacySchedule[]
   documents      PharmacyDocument[]
+  inventoryItems PharmacyInventoryItem[]
 
   @@index([city, neighborhood])
   @@index([status])
@@ -183,9 +194,47 @@ model Medicine {
   isActive             Boolean  @default(true)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
+  inventoryItems       PharmacyInventoryItem[]
 
   @@index([brandName])
   @@index([dci])
   @@index([requiresPrescription])
   @@map("medicines")
+}
+
+model PharmacyInventoryItem {
+  id                String          @id @default(uuid()) @db.Uuid
+  pharmacyId        String          @db.Uuid
+  medicineId        String          @db.Uuid
+  internalRef       String?
+  priceFcfa         Int
+  quantityOnHand    Int             @default(0)
+  quantityReserved  Int             @default(0)
+  lowStockThreshold Int             @default(5)
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  pharmacy          Pharmacy        @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  medicine          Medicine        @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  movements         StockMovement[]
+
+  @@unique([pharmacyId, medicineId])
+  @@index([pharmacyId])
+  @@index([medicineId])
+  @@map("pharmacy_inventory_items")
+}
+
+model StockMovement {
+  id              String                @id @default(uuid()) @db.Uuid
+  inventoryItemId String                @db.Uuid
+  actorId         String?               @db.Uuid
+  type            StockMovementType
+  quantityDelta   Int
+  quantityAfter   Int
+  note            String?
+  createdAt       DateTime              @default(now())
+  inventoryItem   PharmacyInventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  actor           User?                 @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([inventoryItemId])
+  @@map("stock_movements")
 }

@@ -40,6 +40,14 @@ import {
   CreatePharmacyDto,
 } from '../dto/create-pharmacy.dto.js';
 import { PharmacyDossierViewDto } from '../dto/pharmacy-dossier-view.dto.js';
+import {
+  AddPharmacyInventoryItemDto,
+  AdjustPharmacyStockDto,
+  CatalogSearchResponseDto,
+  PharmacyInventoryItemDto,
+  PharmacyInventoryListResponseDto,
+  UpdatePharmacyInventoryItemDto,
+} from '../dto/pharmacy-inventory.dto.js';
 import { PharmacyRoleValue } from '../dto/pharmacy-response.dto.js';
 import {
   PharmacySchedulesResponseDto,
@@ -365,6 +373,182 @@ export class PharmaciesController {
     return this.pharmaciesService.removePharmacyMember(
       pharmacyId,
       memberId,
+      request.authenticatedUser.id,
+    );
+  }
+
+  @Get(':pharmacyId/inventory')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: "Lister le catalogue local et l'état des stocks de l'officine",
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiQuery({ name: 'q', required: false, type: String })
+  @ApiQuery({ name: 'status', required: false, type: String })
+  @ApiOkResponse({ type: PharmacyInventoryListResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({
+    description: "Accès refusé à cette officine ou officine non active",
+  })
+  listPharmacyInventory(
+    @Param('pharmacyId') pharmacyId: string,
+    @Query('q') query?: string,
+    @Query('status') status?: string,
+  ): Promise<PharmacyInventoryListResponseDto> {
+    return this.pharmaciesService.listPharmacyInventory(
+      pharmacyId,
+      query,
+      status,
+    );
+  }
+
+  @Get(':pharmacyId/inventory/catalog-search')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary:
+      'Rechercher dans le catalogue central les médicaments à ajouter à l’officine',
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiQuery({ name: 'q', required: false, type: String })
+  @ApiOkResponse({ type: CatalogSearchResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({
+    description: "Accès refusé à cette officine ou officine non active",
+  })
+  searchCentralCatalogForPharmacy(
+    @Param('pharmacyId') pharmacyId: string,
+    @Query('q') query = '',
+  ): Promise<CatalogSearchResponseDto> {
+    return this.pharmaciesService.searchCentralCatalogForPharmacy(
+      pharmacyId,
+      query,
+    );
+  }
+
+  @Post(':pharmacyId/inventory')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @RequirePharmacyRoles(PharmacyRoleValue.OWNER, PharmacyRoleValue.PHARMACIST)
+  @ApiCookieAuth('sessionCookie')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({
+    summary: "Ajouter un médicament du catalogue central à l'officine",
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyInventoryItemDto })
+  @ApiBadRequestResponse({ description: 'Données produit invalides' })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Rôle insuffisant' })
+  @ApiNotFoundResponse({ description: 'Médicament introuvable' })
+  @ApiConflictResponse({ description: 'Déjà présent dans le catalogue local' })
+  addPharmacyInventoryItem(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Body() payload: AddPharmacyInventoryItemDto,
+  ): Promise<PharmacyInventoryItemDto> {
+    return this.pharmaciesService.addPharmacyInventoryItem(
+      pharmacyId,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Get(':pharmacyId/inventory/:itemId')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({ summary: "Consulter un produit de l'inventaire local" })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'itemId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyInventoryItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé' })
+  @ApiNotFoundResponse({ description: 'Produit introuvable' })
+  getPharmacyInventoryItem(
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+  ): Promise<PharmacyInventoryItemDto> {
+    return this.pharmaciesService.getPharmacyInventoryItem(pharmacyId, itemId);
+  }
+
+  @Patch(':pharmacyId/inventory/:itemId')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @RequirePharmacyRoles(PharmacyRoleValue.OWNER, PharmacyRoleValue.PHARMACIST)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: "Modifier les informations locales d'un produit (prix, stock, seuil, référence)",
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'itemId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyInventoryItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Rôle insuffisant' })
+  @ApiNotFoundResponse({ description: 'Produit introuvable' })
+  @ApiUnprocessableEntityResponse({
+    description: 'Stock physique inférieur au stock réservé',
+  })
+  updatePharmacyInventoryItem(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Body() payload: UpdatePharmacyInventoryItemDto,
+  ): Promise<PharmacyInventoryItemDto> {
+    return this.pharmaciesService.updatePharmacyInventoryItem(
+      pharmacyId,
+      itemId,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Patch(':pharmacyId/inventory/:itemId/stock')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({ summary: "Ajuster le stock physique d'un produit" })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'itemId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyInventoryItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé' })
+  @ApiNotFoundResponse({ description: 'Produit introuvable' })
+  @ApiUnprocessableEntityResponse({
+    description: 'Stock physique inférieur au stock réservé',
+  })
+  adjustPharmacyStock(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Body() payload: AdjustPharmacyStockDto,
+  ): Promise<PharmacyInventoryItemDto> {
+    return this.pharmaciesService.adjustPharmacyStock(
+      pharmacyId,
+      itemId,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Delete(':pharmacyId/inventory/:itemId')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @RequirePharmacyRoles(PharmacyRoleValue.OWNER, PharmacyRoleValue.PHARMACIST)
+  @ApiCookieAuth('sessionCookie')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Retirer un produit du catalogue local de l'officine" })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'itemId', format: 'uuid' })
+  @ApiNoContentResponse({ description: 'Produit supprimé' })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Rôle insuffisant' })
+  @ApiNotFoundResponse({ description: 'Produit introuvable' })
+  @ApiConflictResponse({ description: 'Réservations en cours sur ce produit' })
+  removePharmacyInventoryItem(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+  ): Promise<void> {
+    return this.pharmaciesService.removePharmacyInventoryItem(
+      pharmacyId,
+      itemId,
       request.authenticatedUser.id,
     );
   }
