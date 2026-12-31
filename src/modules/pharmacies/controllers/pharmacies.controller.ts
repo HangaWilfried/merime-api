@@ -7,6 +7,8 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Put,
   Query,
@@ -19,6 +21,7 @@ import {
   ApiCookieAuth,
   ApiForbiddenResponse,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -42,6 +45,11 @@ import {
   PharmacySchedulesResponseDto,
   UpdatePharmacySchedulesDto,
 } from '../dto/pharmacy-schedules.dto.js';
+import {
+  AddPharmacyMemberDto,
+  PharmacyTeamResponseDto,
+  UpdatePharmacyMemberRoleDto,
+} from '../dto/pharmacy-team.dto.js';
 import { PharmacyWorkspaceDto } from '../dto/pharmacy-workspace.dto.js';
 import {
   PresignedPharmacyDocumentDto,
@@ -263,6 +271,101 @@ export class PharmaciesController {
       pharmacyId,
       request.authenticatedUser.id,
       payload,
+    );
+  }
+
+  @Get(':pharmacyId/team')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({ summary: "Lister les membres de l'équipe de l'officine" })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyTeamResponseDto })
+  @ApiBadRequestResponse({ description: "Identifiant d'officine invalide" })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({
+    description: "Accès refusé à cette officine ou officine non active",
+  })
+  getPharmacyTeam(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+  ): Promise<PharmacyTeamResponseDto> {
+    return this.pharmaciesService.getPharmacyTeam(
+      pharmacyId,
+      request.authenticatedUser.id,
+    );
+  }
+
+  @Post(':pharmacyId/team')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @RequirePharmacyRoles(PharmacyRoleValue.OWNER)
+  @ApiCookieAuth('sessionCookie')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Ajouter un membre à l'équipe de l'officine" })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyTeamResponseDto })
+  @ApiBadRequestResponse({ description: 'Numéro ou rôle invalide' })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Réservé au propriétaire' })
+  @ApiNotFoundResponse({ description: 'Aucun compte Merime trouvé' })
+  @ApiConflictResponse({ description: 'Utilisateur déjà membre' })
+  addPharmacyMember(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Body() payload: AddPharmacyMemberDto,
+  ): Promise<PharmacyTeamResponseDto> {
+    return this.pharmaciesService.addPharmacyMember(
+      pharmacyId,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Patch(':pharmacyId/team/:memberId')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @RequirePharmacyRoles(PharmacyRoleValue.OWNER)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({ summary: "Modifier le rôle d'un membre de l'officine" })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'memberId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyTeamResponseDto })
+  @ApiBadRequestResponse({ description: 'Identifiant ou rôle invalide' })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Action interdite' })
+  @ApiNotFoundResponse({ description: 'Membre introuvable' })
+  updatePharmacyMemberRole(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('memberId', new ParseUUIDPipe()) memberId: string,
+    @Body() payload: UpdatePharmacyMemberRoleDto,
+  ): Promise<PharmacyTeamResponseDto> {
+    return this.pharmaciesService.updatePharmacyMemberRole(
+      pharmacyId,
+      memberId,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Delete(':pharmacyId/team/:memberId')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @RequirePharmacyRoles(PharmacyRoleValue.OWNER)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({ summary: "Retirer un membre de l'équipe de l'officine" })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'memberId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyTeamResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Action interdite' })
+  @ApiNotFoundResponse({ description: 'Membre introuvable' })
+  removePharmacyMember(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('memberId', new ParseUUIDPipe()) memberId: string,
+  ): Promise<PharmacyTeamResponseDto> {
+    return this.pharmaciesService.removePharmacyMember(
+      pharmacyId,
+      memberId,
+      request.authenticatedUser.id,
     );
   }
 }

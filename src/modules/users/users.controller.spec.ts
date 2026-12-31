@@ -106,6 +106,10 @@ describe('UsersController', () => {
       reviewPharmacyDocument: vi.fn(async () => ({ kind: 'not-found' as const })),
       findPharmacySchedules: vi.fn(async () => []),
       replacePharmacySchedules: vi.fn(async () => []),
+      findPharmacyTeam: vi.fn(async () => null),
+      addPharmacyMember: vi.fn(async () => ({ kind: 'user-not-found' as const })),
+      updatePharmacyMemberRole: vi.fn(async () => ({ kind: 'not-found' as const })),
+      removePharmacyMember: vi.fn(async () => ({ kind: 'not-found' as const })),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,

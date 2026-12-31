@@ -30,6 +30,11 @@ import type {
   PharmacySchedulesResponseDto,
   UpdatePharmacySchedulesDto,
 } from '../dto/pharmacy-schedules.dto.js';
+import type {
+  AddPharmacyMemberDto,
+  PharmacyTeamResponseDto,
+  UpdatePharmacyMemberRoleDto,
+} from '../dto/pharmacy-team.dto.js';
 import type { PharmacyWorkspaceDto } from '../dto/pharmacy-workspace.dto.js';
 import type {
   PharmacyDocumentStatusValue,
@@ -724,6 +729,126 @@ export class PharmaciesService {
       pharmacyId,
       schedules,
     };
+  }
+
+  async getPharmacyTeam(
+    pharmacyId: string,
+    currentUserId: string,
+  ): Promise<PharmacyTeamResponseDto> {
+    const team = await this.pharmaciesRepository.findPharmacyTeam(
+      pharmacyId,
+      currentUserId,
+    );
+    if (!team) {
+      throw new ForbiddenException({
+        code: 'PHARMACY_ACCESS_DENIED',
+        message: 'Accès refusé à cette officine.',
+        details: {},
+      });
+    }
+
+    return {
+      pharmacyId,
+      pharmacyName: team.pharmacyName,
+      currentUserRole: team.currentUserRole,
+      members: team.members.map((m) => ({
+        ...m,
+        createdAt: m.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async addPharmacyMember(
+    pharmacyId: string,
+    actorUserId: string,
+    payload: AddPharmacyMemberDto,
+  ): Promise<PharmacyTeamResponseDto> {
+    const result = await this.pharmaciesRepository.addPharmacyMember({
+      pharmacyId,
+      actorUserId,
+      phone: payload.phone,
+      role: payload.role,
+    });
+
+    if (result.kind === 'user-not-found') {
+      throw new NotFoundException({
+        code: 'TEAM_USER_NOT_FOUND',
+        message: 'Aucun compte Merime trouvé avec ce numéro de téléphone.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'already-member') {
+      throw new ConflictException({
+        code: 'TEAM_MEMBER_ALREADY_EXISTS',
+        message: "Cet utilisateur fait déjà partie de l'équipe.",
+        details: {},
+      });
+    }
+
+    return this.getPharmacyTeam(pharmacyId, actorUserId);
+  }
+
+  async updatePharmacyMemberRole(
+    pharmacyId: string,
+    memberId: string,
+    actorUserId: string,
+    payload: UpdatePharmacyMemberRoleDto,
+  ): Promise<PharmacyTeamResponseDto> {
+    const result = await this.pharmaciesRepository.updatePharmacyMemberRole({
+      pharmacyId,
+      memberId,
+      actorUserId,
+      role: payload.role,
+    });
+
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'TEAM_MEMBER_NOT_FOUND',
+        message: 'Membre introuvable dans cette officine.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'owner-protected') {
+      throw new ForbiddenException({
+        code: 'TEAM_OWNER_PROTECTED',
+        message: 'Impossible de modifier le rôle du propriétaire ou de votre propre compte.',
+        details: {},
+      });
+    }
+
+    return this.getPharmacyTeam(pharmacyId, actorUserId);
+  }
+
+  async removePharmacyMember(
+    pharmacyId: string,
+    memberId: string,
+    actorUserId: string,
+  ): Promise<PharmacyTeamResponseDto> {
+    const result = await this.pharmaciesRepository.removePharmacyMember({
+      pharmacyId,
+      memberId,
+      actorUserId,
+    });
+
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'TEAM_MEMBER_NOT_FOUND',
+        message: 'Membre introuvable dans cette officine.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'owner-protected') {
+      throw new ForbiddenException({
+        code: 'TEAM_OWNER_PROTECTED',
+        message: 'Impossible de retirer le propriétaire ou votre propre compte.',
+        details: {},
+      });
+    }
+
+    return this.getPharmacyTeam(pharmacyId, actorUserId);
   }
 }
 

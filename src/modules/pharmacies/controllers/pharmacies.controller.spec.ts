@@ -149,6 +149,10 @@ describe('PharmaciesController', () => {
       reviewPharmacyDocument: vi.fn(async () => ({ kind: 'not-found' as const })),
       findPharmacySchedules: vi.fn(async () => []),
       replacePharmacySchedules: vi.fn(async () => []),
+      findPharmacyTeam: vi.fn(async () => null),
+      addPharmacyMember: vi.fn(async () => ({ kind: 'user-not-found' as const })),
+      updatePharmacyMemberRole: vi.fn(async () => ({ kind: 'not-found' as const })),
+      removePharmacyMember: vi.fn(async () => ({ kind: 'not-found' as const })),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
@@ -672,6 +676,98 @@ describe('PharmaciesController', () => {
         .expect(200);
 
       expect(response.body.schedules).toHaveLength(2);
+    });
+  });
+
+  describe('Pharmacy team management', () => {
+    const PHARMACY_ID = '00000000-0000-4000-8000-000000000010';
+    const MEMBER_ID = '00000000-0000-4000-8000-000000000055';
+
+    it('lists team members for an active member', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.OWNER,
+      }));
+      pharmaciesRepository.findPharmacyTeam = vi.fn(async () => ({
+        pharmacyName: "Pharmacie d'Akwa",
+        currentUserRole: PharmacyRoleValue.OWNER,
+        members: [
+          {
+            id: MEMBER_ID,
+            userId: OWNER_ID,
+            name: 'Amina Ndiaye',
+            phone: '+237691234812',
+            role: PharmacyRoleValue.OWNER,
+            isCurrentUser: true,
+            createdAt: new Date('2026-12-30T10:00:00.000Z'),
+          },
+        ],
+      }));
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/team`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+
+      expect(res.body.pharmacyName).toBe("Pharmacie d'Akwa");
+      expect(res.body.members).toHaveLength(1);
+    });
+
+    it('forbids PHARMACIST from adding a member with 403', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.PHARMACIST,
+      }));
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/pharmacies/${PHARMACY_ID}/team`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ phone: '+237699810435', role: PharmacyRoleValue.STAFF })
+        .expect(403);
+
+      expect(res.body.code).toBe('PHARMACY_ROLE_FORBIDDEN');
+    });
+
+    it('adds, updates role, and removes a team member for OWNER', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.OWNER,
+      }));
+      pharmaciesRepository.addPharmacyMember = vi.fn(async () => ({
+        kind: 'ok' as const,
+        memberId: MEMBER_ID,
+      }));
+      pharmaciesRepository.updatePharmacyMemberRole = vi.fn(async () => ({
+        kind: 'ok' as const,
+      }));
+      pharmaciesRepository.removePharmacyMember = vi.fn(async () => ({
+        kind: 'ok' as const,
+      }));
+      pharmaciesRepository.findPharmacyTeam = vi.fn(async () => ({
+        pharmacyName: "Pharmacie d'Akwa",
+        currentUserRole: PharmacyRoleValue.OWNER,
+        members: [],
+      }));
+
+      await request(app.getHttpServer())
+        .post(`/api/v1/pharmacies/${PHARMACY_ID}/team`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ phone: '+237699810435', role: PharmacyRoleValue.STAFF })
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .patch(`/api/v1/pharmacies/${PHARMACY_ID}/team/${MEMBER_ID}`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ role: PharmacyRoleValue.PHARMACIST })
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .delete(`/api/v1/pharmacies/${PHARMACY_ID}/team/${MEMBER_ID}`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
     });
   });
 });

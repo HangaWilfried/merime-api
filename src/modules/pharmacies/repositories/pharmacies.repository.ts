@@ -229,6 +229,51 @@ export interface PharmaciesRepository {
     actorUserId: string;
     schedules: CreatePharmacyScheduleInput[];
   }): Promise<Array<CreatePharmacyScheduleInput & { id: string }>>;
+  findPharmacyTeam(
+    pharmacyId: string,
+    currentUserId: string,
+  ): Promise<{
+    pharmacyName: string;
+    currentUserRole: PharmacyRoleValue;
+    members: Array<{
+      id: string;
+      userId: string;
+      name: string;
+      phone: string;
+      role: PharmacyRoleValue;
+      isCurrentUser: boolean;
+      createdAt: Date;
+    }>;
+  } | null>;
+  addPharmacyMember(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    phone: string;
+    role: PharmacyRoleValue;
+  }): Promise<
+    | { kind: 'ok'; memberId: string }
+    | { kind: 'user-not-found' }
+    | { kind: 'already-member' }
+  >;
+  updatePharmacyMemberRole(input: {
+    pharmacyId: string;
+    memberId: string;
+    actorUserId: string;
+    role: PharmacyRoleValue;
+  }): Promise<
+    | { kind: 'ok' }
+    | { kind: 'not-found' }
+    | { kind: 'owner-protected' }
+  >;
+  removePharmacyMember(input: {
+    pharmacyId: string;
+    memberId: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok' }
+    | { kind: 'not-found' }
+    | { kind: 'owner-protected' }
+  >;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
   findAdminPharmacies(
@@ -1005,6 +1050,187 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       });
 
       return created;
+    });
+  }
+
+  async findPharmacyTeam(
+    pharmacyId: string,
+    currentUserId: string,
+  ): Promise<{
+    pharmacyName: string;
+    currentUserRole: PharmacyRoleValue;
+    members: Array<{
+      id: string;
+      userId: string;
+      name: string;
+      phone: string;
+      role: PharmacyRoleValue;
+      isCurrentUser: boolean;
+      createdAt: Date;
+    }>;
+  } | null> {
+    const [pharmacy, memberships] = await Promise.all([
+      this.prisma.db.orm.public.Pharmacy.where({ id: pharmacyId }).first(),
+      this.prisma.db.orm.public.PharmacyMember.where({ pharmacyId })
+        .include('user')
+        .orderBy((m) => m.createdAt.asc())
+        .all(),
+    ]);
+
+    if (!pharmacy) {
+      return null;
+    }
+
+    const currentMember = memberships.find((m) => m.userId === currentUserId);
+    if (!currentMember) {
+      return null;
+    }
+
+    return {
+      pharmacyName: pharmacy.name,
+      currentUserRole: currentMember.role as PharmacyRoleValue,
+      members: memberships.map((m) => ({
+        id: m.id,
+        userId: m.userId,
+        name: m.user.name,
+        phone: m.user.phone,
+        role: m.role as PharmacyRoleValue,
+        isCurrentUser: m.userId === currentUserId,
+        createdAt: m.createdAt,
+      })),
+    };
+  }
+
+  async addPharmacyMember(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    phone: string;
+    role: PharmacyRoleValue;
+  }): Promise<
+    | { kind: 'ok'; memberId: string }
+    | { kind: 'user-not-found' }
+    | { kind: 'already-member' }
+  > {
+    return this.prisma.db.transaction(async (tx) => {
+      const user = await tx.orm.public.User.where({
+        phone: input.phone,
+      }).first();
+
+      if (!user) {
+        return { kind: 'user-not-found' };
+      }
+
+      const existing = await tx.orm.public.PharmacyMember.where({
+        pharmacyId: input.pharmacyId,
+        userId: user.id,
+      }).first();
+
+      if (existing) {
+        return { kind: 'already-member' };
+      }
+
+      const created = await tx.orm.public.PharmacyMember.create({
+        pharmacyId: input.pharmacyId,
+        userId: user.id,
+        role: input.role,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_MEMBER_ADDED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          memberId: created.id,
+          userId: user.id,
+          role: input.role,
+        },
+      });
+
+      return { kind: 'ok', memberId: created.id };
+    });
+  }
+
+  async updatePharmacyMemberRole(input: {
+    pharmacyId: string;
+    memberId: string;
+    actorUserId: string;
+    role: PharmacyRoleValue;
+  }): Promise<
+    | { kind: 'ok' }
+    | { kind: 'not-found' }
+    | { kind: 'owner-protected' }
+  > {
+    return this.prisma.db.transaction(async (tx) => {
+      const member = await tx.orm.public.PharmacyMember.where({
+        id: input.memberId,
+        pharmacyId: input.pharmacyId,
+      }).first();
+
+      if (!member) {
+        return { kind: 'not-found' };
+      }
+
+      if (member.role === 'OWNER' || member.userId === input.actorUserId) {
+        return { kind: 'owner-protected' };
+      }
+
+      await tx.orm.public.PharmacyMember.where({ id: member.id }).updateFirst({
+        role: input.role,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_MEMBER_ROLE_UPDATED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          memberId: member.id,
+          role: input.role,
+        },
+      });
+
+      return { kind: 'ok' };
+    });
+  }
+
+  async removePharmacyMember(input: {
+    pharmacyId: string;
+    memberId: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok' }
+    | { kind: 'not-found' }
+    | { kind: 'owner-protected' }
+  > {
+    return this.prisma.db.transaction(async (tx) => {
+      const member = await tx.orm.public.PharmacyMember.where({
+        id: input.memberId,
+        pharmacyId: input.pharmacyId,
+      }).first();
+
+      if (!member) {
+        return { kind: 'not-found' };
+      }
+
+      if (member.role === 'OWNER' || member.userId === input.actorUserId) {
+        return { kind: 'owner-protected' };
+      }
+
+      await tx.orm.public.PharmacyMember.where({ id: member.id }).deleteFirst();
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_MEMBER_REMOVED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          memberId: member.id,
+          userId: member.userId,
+        },
+      });
+
+      return { kind: 'ok' };
     });
   }
 }
