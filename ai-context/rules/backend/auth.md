@@ -51,6 +51,13 @@ Exemple:
 peut_modifier_stock(user, pharmacy, inventoryItem)
 ```
 
+## Profil du compte
+
+- `GET /api/v1/users/me` et `PATCH /api/v1/users/me` exposent uniquement le profil de la session courante.
+- Les champs modifiables sont le nom, le téléphone, l'e-mail, la ville et le quartier.
+- Le rôle global est retourné en lecture seule et ne peut pas être modifié via le profil.
+- Les photos de profil restent hors périmètre tant qu'un stockage de fichiers n'est pas configuré.
+
 ## OTP
 
 - TTL court;
