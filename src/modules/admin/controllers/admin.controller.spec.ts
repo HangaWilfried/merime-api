@@ -183,13 +183,20 @@ describe('AdminController', () => {
       laboratory: 'GSK',
       packaging: 'Boîte de 12',
       requiresPrescription: true,
+      isActive: true,
       createdAt: new Date('2026-12-30T20:00:00.000Z'),
     };
 
     const catalogRepository: CatalogRepository = {
       findMedicines: vi.fn(async () => [existingMedicine]),
+      findMedicineById: vi.fn(async (id) =>
+        id === existingMedicine.id ? existingMedicine : null,
+      ),
       findPotentialDuplicate: vi.fn(async (input) =>
-        input.brandName.toLowerCase() === 'clamoxyl' ? existingMedicine : null,
+        input.brandName.toLowerCase() === 'clamoxyl' &&
+        input.excludeId !== existingMedicine.id
+          ? existingMedicine
+          : null,
       ),
       createMedicine: vi.fn(async (input) => ({
         id: '00000000-0000-4000-8000-000000000202',
@@ -200,8 +207,33 @@ describe('AdminController', () => {
         laboratory: input.laboratory,
         packaging: input.packaging,
         requiresPrescription: input.requiresPrescription,
+        isActive: true,
         createdAt: new Date('2026-12-31T01:00:00.000Z'),
       })),
+      updateMedicine: vi.fn(async (input) =>
+        input.id === existingMedicine.id
+          ? {
+              id: input.id,
+              brandName: input.brandName,
+              dci: input.dci,
+              dosage: input.dosage,
+              form: input.form,
+              laboratory: input.laboratory,
+              packaging: input.packaging,
+              requiresPrescription: input.requiresPrescription,
+              isActive: existingMedicine.isActive,
+              createdAt: existingMedicine.createdAt,
+            }
+          : null,
+      ),
+      setMedicineActive: vi.fn(async (input) =>
+        input.id === existingMedicine.id
+          ? {
+              ...existingMedicine,
+              isActive: input.isActive,
+            }
+          : null,
+      ),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -471,5 +503,47 @@ describe('AdminController', () => {
       })
       .expect(201);
     expect(forcedRes.body.brandName).toBe('Clamoxyl');
+  });
+
+  it('retrieves a catalog medicine detail and updates it', async () => {
+    const detailRes = await request(app.getHttpServer())
+      .get('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(detailRes.body.brandName).toBe('Clamoxyl');
+    expect(detailRes.body.isActive).toBe(true);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000999')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(404);
+
+    const updatedRes = await request(app.getHttpServer())
+      .patch('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        brandName: 'Clamoxyl',
+        dci: 'Amoxicilline',
+        dosage: '1 g',
+        form: 'Comprimé',
+        laboratory: 'GSK',
+        packaging: 'Boîte de 14',
+        requiresPrescription: true,
+      })
+      .expect(200);
+    expect(updatedRes.body.dosage).toBe('1 g');
+    expect(updatedRes.body.packaging).toBe('Boîte de 14');
+
+    const archivedRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201/archive')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(archivedRes.body.isActive).toBe(false);
+
+    const reactivatedRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201/reactivate')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(reactivatedRes.body.isActive).toBe(true);
   });
 });

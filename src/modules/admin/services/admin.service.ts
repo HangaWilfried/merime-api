@@ -6,6 +6,7 @@ import type {
   AdminCatalogListResponseDto,
   AdminCatalogQueryDto,
   AdminCreateMedicineDto,
+  AdminUpdateMedicineDto,
 } from '../dto/admin-catalog.dto.js';
 import type {
   AdminDailyCountDto,
@@ -157,8 +158,25 @@ export class AdminService {
         laboratory: medicine.laboratory,
         packaging: medicine.packaging,
         requiresPrescription: medicine.requiresPrescription,
+        isActive: medicine.isActive,
         createdAt: medicine.createdAt.toISOString(),
       })),
+    };
+  }
+
+  async getCatalogMedicine(id: string): Promise<AdminCatalogItemDto> {
+    const medicine = await this.catalogService.getMedicineById(id);
+    return {
+      id: medicine.id,
+      brandName: medicine.brandName,
+      dci: medicine.dci,
+      dosage: medicine.dosage,
+      form: medicine.form,
+      laboratory: medicine.laboratory,
+      packaging: medicine.packaging,
+      requiresPrescription: medicine.requiresPrescription,
+      isActive: medicine.isActive,
+      createdAt: medicine.createdAt.toISOString(),
     };
   }
 
@@ -187,6 +205,64 @@ export class AdminService {
       laboratory: medicine.laboratory,
       packaging: medicine.packaging,
       requiresPrescription: medicine.requiresPrescription,
+      isActive: medicine.isActive,
+      createdAt: medicine.createdAt.toISOString(),
+    };
+  }
+
+  async updateCatalogMedicine(
+    id: string,
+    adminUserId: string,
+    payload: AdminUpdateMedicineDto,
+  ): Promise<AdminCatalogItemDto> {
+    const medicine = await this.catalogService.updateMedicine({
+      id,
+      adminUserId,
+      brandName: payload.brandName,
+      dci: payload.dci,
+      dosage: payload.dosage,
+      form: payload.form,
+      laboratory: payload.laboratory,
+      packaging: payload.packaging,
+      requiresPrescription: payload.requiresPrescription,
+      force: payload.force,
+    });
+
+    return {
+      id: medicine.id,
+      brandName: medicine.brandName,
+      dci: medicine.dci,
+      dosage: medicine.dosage,
+      form: medicine.form,
+      laboratory: medicine.laboratory,
+      packaging: medicine.packaging,
+      requiresPrescription: medicine.requiresPrescription,
+      isActive: medicine.isActive,
+      createdAt: medicine.createdAt.toISOString(),
+    };
+  }
+
+  async setCatalogMedicineActive(
+    id: string,
+    adminUserId: string,
+    isActive: boolean,
+  ): Promise<AdminCatalogItemDto> {
+    const medicine = await this.catalogService.setMedicineActive({
+      id,
+      adminUserId,
+      isActive,
+    });
+
+    return {
+      id: medicine.id,
+      brandName: medicine.brandName,
+      dci: medicine.dci,
+      dosage: medicine.dosage,
+      form: medicine.form,
+      laboratory: medicine.laboratory,
+      packaging: medicine.packaging,
+      requiresPrescription: medicine.requiresPrescription,
+      isActive: medicine.isActive,
       createdAt: medicine.createdAt.toISOString(),
     };
   }
