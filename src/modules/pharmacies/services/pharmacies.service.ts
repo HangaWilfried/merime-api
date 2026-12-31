@@ -36,6 +36,13 @@ import {
   type UpdatePharmacyInventoryItemDto,
 } from '../dto/pharmacy-inventory.dto.js';
 import type {
+  CompletePickupDto,
+  CreateCounterReservationDto,
+  PharmacyReservationItemDto,
+  PharmacyReservationListResponseDto,
+  ReservationStatusValue,
+} from '../dto/pharmacy-reservation.dto.js';
+import type {
   PharmacySchedulesResponseDto,
   UpdatePharmacySchedulesDto,
 } from '../dto/pharmacy-schedules.dto.js';
@@ -62,6 +69,7 @@ import {
   type PendingPharmacySummary,
   type PharmaciesRepository,
   type PharmacyInventoryRecord,
+  type PharmacyReservationRecord,
   type UserPharmacySummary,
 } from '../repositories/pharmacies.repository.js';
 
@@ -580,15 +588,24 @@ export class PharmaciesService {
       isOpenNow,
       todayScheduleLabel,
       kpis: {
-        pendingConfirmationsCount: 0,
-        readyPickupsCount: 0,
+        pendingConfirmationsCount: workspace.pendingConfirmationsCount ?? 0,
+        readyPickupsCount: workspace.readyPickupsCount ?? 0,
       },
       modules: {
         productsCount: workspace.productsCount,
         lowStockAlertsCount: workspace.lowStockAlertsCount,
         membersCount: workspace.membersCount,
       },
-      pendingReservations: [],
+      pendingReservations: (workspace.pendingReservations ?? []).map((item) => ({
+        id: item.id,
+        medicineLabel: item.medicineLabel,
+        patientName: item.patientName,
+        quantity: item.quantity,
+        totalPriceFcfa: item.totalPriceFcfa,
+        status: item.status,
+        pickupCode: item.pickupCode,
+        expiresAt: item.expiresAt.toISOString(),
+      })),
     };
   }
 
@@ -1048,6 +1065,234 @@ export class PharmaciesService {
       });
     }
   }
+
+  async listPharmacyReservations(
+    pharmacyId: string,
+    query?: string,
+    status?: ReservationStatusValue,
+  ): Promise<PharmacyReservationListResponseDto> {
+    const all =
+      await this.pharmaciesRepository.findPharmacyReservations(pharmacyId);
+    const pendingCount = all.filter((r) => r.status === 'PENDING').length;
+    const readyCount = all.filter((r) => r.status === 'READY').length;
+    const completedCount = all.filter((r) => r.status === 'COMPLETED').length;
+
+    const normalizedSearch = query?.trim().toLowerCase() ?? '';
+    const filtered = all.filter((item) => {
+      if (status && item.status !== status) {
+        return false;
+      }
+      if (normalizedSearch.length === 0) return true;
+      return (
+        item.patientName.toLowerCase().includes(normalizedSearch) ||
+        item.pickupCode.toLowerCase().includes(normalizedSearch) ||
+        item.medicineName.toLowerCase().includes(normalizedSearch)
+      );
+    });
+
+    return {
+      pharmacyId,
+      allCount: all.length,
+      pendingCount,
+      readyCount,
+      completedCount,
+      items: filtered.map(mapReservationRecordToDto),
+    };
+  }
+
+  async createCounterReservation(
+    pharmacyId: string,
+    actorUserId: string,
+    payload: CreateCounterReservationDto,
+  ): Promise<PharmacyReservationItemDto> {
+    const result = await this.pharmaciesRepository.createCounterReservation({
+      pharmacyId,
+      actorUserId,
+      inventoryItemId: payload.inventoryItemId,
+      patientName: payload.patientName,
+      patientPhone: payload.patientPhone ?? null,
+      quantity: payload.quantity ?? 1,
+      notes: payload.notes ?? null,
+    });
+
+    if (result.kind === 'item-not-found') {
+      throw new NotFoundException({
+        code: 'INVENTORY_ITEM_NOT_FOUND',
+        message: "Produit introuvable dans l'inventaire de cette officine.",
+        details: {},
+      });
+    }
+
+    if (result.kind === 'insufficient-stock') {
+      throw new ConflictException({
+        code: 'INSUFFICIENT_AVAILABLE_STOCK',
+        message: 'Stock disponible insuffisant pour cette réservation.',
+        details: { quantityAvailable: result.quantityAvailable },
+      });
+    }
+
+    return mapReservationRecordToDto(result.reservation);
+  }
+
+  async lookupPharmacyReservationByCode(
+    pharmacyId: string,
+    pickupCode: string,
+  ): Promise<PharmacyReservationItemDto> {
+    const record =
+      await this.pharmaciesRepository.findPharmacyReservationByPickupCode(
+        pharmacyId,
+        pickupCode,
+      );
+
+    if (!record) {
+      throw new NotFoundException({
+        code: 'RESERVATION_NOT_FOUND',
+        message: 'Aucune réservation trouvée pour ce code de retrait.',
+        details: {},
+      });
+    }
+
+    return mapReservationRecordToDto(record);
+  }
+
+  async confirmPharmacyReservation(
+    pharmacyId: string,
+    reservationId: string,
+    actorUserId: string,
+  ): Promise<PharmacyReservationItemDto> {
+    const result = await this.pharmaciesRepository.confirmPharmacyReservation({
+      pharmacyId,
+      reservationId,
+      actorUserId,
+    });
+
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'RESERVATION_NOT_FOUND',
+        message: 'Réservation introuvable.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'expired') {
+      throw new UnprocessableEntityException({
+        code: 'RESERVATION_EXPIRED',
+        message: 'Cette réservation a expiré.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'invalid-status') {
+      throw new ConflictException({
+        code: 'RESERVATION_INVALID_STATUS',
+        message: 'Cette réservation ne peut plus être confirmée.',
+        details: {},
+      });
+    }
+
+    return mapReservationRecordToDto(result.reservation);
+  }
+
+  async markPharmacyReservationUnavailable(
+    pharmacyId: string,
+    reservationId: string,
+    actorUserId: string,
+  ): Promise<PharmacyReservationItemDto> {
+    const result =
+      await this.pharmaciesRepository.markPharmacyReservationUnavailable({
+        pharmacyId,
+        reservationId,
+        actorUserId,
+      });
+
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'RESERVATION_NOT_FOUND',
+        message: 'Réservation introuvable.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'invalid-status') {
+      throw new ConflictException({
+        code: 'RESERVATION_INVALID_STATUS',
+        message: 'Cette réservation ne peut plus être marquée indisponible.',
+        details: {},
+      });
+    }
+
+    return mapReservationRecordToDto(result.reservation);
+  }
+
+  async completePharmacyPickup(
+    pharmacyId: string,
+    actorUserId: string,
+    payload: CompletePickupDto,
+  ): Promise<PharmacyReservationItemDto> {
+    const result = await this.pharmaciesRepository.completePharmacyPickup({
+      pharmacyId,
+      pickupCode: payload.pickupCode,
+      actorUserId,
+    });
+
+    if (result.kind === 'not-found') {
+      throw new NotFoundException({
+        code: 'RESERVATION_NOT_FOUND',
+        message: 'Aucune réservation trouvée pour ce code de retrait.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'expired') {
+      throw new UnprocessableEntityException({
+        code: 'RESERVATION_EXPIRED',
+        message: 'Le délai de retrait de deux heures est expiré.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'already-completed') {
+      throw new ConflictException({
+        code: 'RESERVATION_ALREADY_COMPLETED',
+        message: 'Cette réservation a déjà été remise au patient.',
+        details: {},
+      });
+    }
+
+    if (result.kind === 'invalid-status') {
+      throw new ConflictException({
+        code: 'RESERVATION_INVALID_STATUS',
+        message: 'Cette réservation n’est plus active pour un retrait.',
+        details: {},
+      });
+    }
+
+    return mapReservationRecordToDto(result.reservation);
+  }
+}
+
+function mapReservationRecordToDto(
+  record: PharmacyReservationRecord,
+): PharmacyReservationItemDto {
+  return {
+    id: record.id,
+    pharmacyId: record.pharmacyId,
+    inventoryItemId: record.inventoryItemId,
+    medicineName: record.medicineName,
+    packaging: record.packaging,
+    requiresPrescription: record.requiresPrescription,
+    patientName: record.patientName,
+    patientPhone: record.patientPhone,
+    pickupCode: record.pickupCode,
+    quantity: record.quantity,
+    unitPriceFcfa: record.unitPriceFcfa,
+    totalPriceFcfa: record.totalPriceFcfa,
+    status: record.status,
+    expiresAt: record.expiresAt.toISOString(),
+    confirmedAt: record.confirmedAt ? record.confirmedAt.toISOString() : null,
+    dispensedAt: record.dispensedAt ? record.dispensedAt.toISOString() : null,
+    createdAt: record.createdAt.toISOString(),
+  };
 }
 
 function mapInventoryRecordToDto(

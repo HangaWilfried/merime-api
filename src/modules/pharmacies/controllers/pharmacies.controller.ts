@@ -48,6 +48,13 @@ import {
   PharmacyInventoryListResponseDto,
   UpdatePharmacyInventoryItemDto,
 } from '../dto/pharmacy-inventory.dto.js';
+import {
+  CompletePickupDto,
+  CreateCounterReservationDto,
+  PharmacyReservationItemDto,
+  PharmacyReservationListResponseDto,
+  ReservationStatusValue,
+} from '../dto/pharmacy-reservation.dto.js';
 import { PharmacyRoleValue } from '../dto/pharmacy-response.dto.js';
 import {
   PharmacySchedulesResponseDto,
@@ -549,6 +556,145 @@ export class PharmaciesController {
     return this.pharmaciesService.removePharmacyInventoryItem(
       pharmacyId,
       itemId,
+      request.authenticatedUser.id,
+    );
+  }
+
+  @Get(':pharmacyId/reservations')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({ summary: "Lister les réservations de l'officine" })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiQuery({ name: 'q', required: false, type: String })
+  @ApiQuery({ name: 'status', required: false, enum: ReservationStatusValue })
+  @ApiOkResponse({ type: PharmacyReservationListResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé' })
+  listPharmacyReservations(
+    @Param('pharmacyId') pharmacyId: string,
+    @Query('q') query?: string,
+    @Query('status') status?: ReservationStatusValue,
+  ): Promise<PharmacyReservationListResponseDto> {
+    return this.pharmaciesService.listPharmacyReservations(
+      pharmacyId,
+      query,
+      status,
+    );
+  }
+
+  @Post(':pharmacyId/reservations')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Créer une réservation au comptoir' })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyReservationItemDto })
+  @ApiBadRequestResponse({ description: 'Données réservation invalides' })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé' })
+  @ApiNotFoundResponse({ description: 'Produit introuvable' })
+  @ApiConflictResponse({ description: 'Stock disponible insuffisant' })
+  createCounterReservation(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Body() payload: CreateCounterReservationDto,
+  ): Promise<PharmacyReservationItemDto> {
+    return this.pharmaciesService.createCounterReservation(
+      pharmacyId,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Get(':pharmacyId/reservations/pickup/:pickupCode')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({ summary: 'Rechercher une réservation par code de retrait' })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'pickupCode', type: String })
+  @ApiOkResponse({ type: PharmacyReservationItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé' })
+  @ApiNotFoundResponse({ description: 'Réservation introuvable' })
+  lookupPharmacyReservationByCode(
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('pickupCode') pickupCode: string,
+  ): Promise<PharmacyReservationItemDto> {
+    return this.pharmaciesService.lookupPharmacyReservationByCode(
+      pharmacyId,
+      pickupCode,
+    );
+  }
+
+  @Post(':pharmacyId/reservations/pickup')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Confirmer la remise au comptoir par code de retrait' })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyReservationItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé' })
+  @ApiNotFoundResponse({ description: 'Code de retrait introuvable' })
+  @ApiConflictResponse({ description: 'Réservation déjà remise ou annulée' })
+  @ApiUnprocessableEntityResponse({ description: 'Réservation expirée' })
+  completePharmacyPickup(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Body() payload: CompletePickupDto,
+  ): Promise<PharmacyReservationItemDto> {
+    return this.pharmaciesService.completePharmacyPickup(
+      pharmacyId,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Patch(':pharmacyId/reservations/:reservationId/confirm')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({ summary: 'Confirmer la disponibilité d’une réservation' })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'reservationId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyReservationItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé' })
+  @ApiNotFoundResponse({ description: 'Réservation introuvable' })
+  @ApiConflictResponse({ description: 'Statut incompatible' })
+  @ApiUnprocessableEntityResponse({ description: 'Réservation expirée' })
+  confirmPharmacyReservation(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('reservationId', new ParseUUIDPipe()) reservationId: string,
+  ): Promise<PharmacyReservationItemDto> {
+    return this.pharmaciesService.confirmPharmacyReservation(
+      pharmacyId,
+      reservationId,
+      request.authenticatedUser.id,
+    );
+  }
+
+  @Patch(':pharmacyId/reservations/:reservationId/unavailable')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: 'Marquer une réservation indisponible et libérer le stock réservé',
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiParam({ name: 'reservationId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyReservationItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé' })
+  @ApiNotFoundResponse({ description: 'Réservation introuvable' })
+  @ApiConflictResponse({ description: 'Statut incompatible' })
+  markPharmacyReservationUnavailable(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Param('reservationId', new ParseUUIDPipe()) reservationId: string,
+  ): Promise<PharmacyReservationItemDto> {
+    return this.pharmaciesService.markPharmacyReservationUnavailable(
+      pharmacyId,
+      reservationId,
       request.authenticatedUser.id,
     );
   }

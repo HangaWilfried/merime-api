@@ -60,6 +60,15 @@ enum StockMovementType {
   RESERVATION_DISPENSE
 }
 
+enum ReservationStatus {
+  PENDING
+  READY
+  COMPLETED
+  UNAVAILABLE
+  CANCELLED
+  EXPIRED
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -81,6 +90,10 @@ model User {
   memberships  PharmacyMember[]
   auditLogs    AuditLog[]
   stockMovements StockMovement[]
+  patientReservations   Reservation[] @relation("PatientReservations")
+  createdReservations   Reservation[] @relation("CreatedReservations")
+  confirmedReservations Reservation[] @relation("ConfirmedReservations")
+  dispensedReservations Reservation[] @relation("DispensedReservations")
 
   @@map("users")
 }
@@ -116,6 +129,7 @@ model Pharmacy {
   schedules      PharmacySchedule[]
   documents      PharmacyDocument[]
   inventoryItems PharmacyInventoryItem[]
+  reservations   Reservation[]
 
   @@index([city, neighborhood])
   @@index([status])
@@ -216,6 +230,7 @@ model PharmacyInventoryItem {
   pharmacy          Pharmacy        @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
   medicine          Medicine        @relation(fields: [medicineId], references: [id], onDelete: Restrict)
   movements         StockMovement[]
+  reservations      Reservation[]
 
   @@unique([pharmacyId, medicineId])
   @@index([pharmacyId])
@@ -237,4 +252,40 @@ model StockMovement {
 
   @@index([inventoryItemId])
   @@map("stock_movements")
+}
+
+model Reservation {
+  id                String                @id @default(uuid()) @db.Uuid
+  pharmacyId        String                @db.Uuid
+  inventoryItemId   String                @db.Uuid
+  patientUserId     String?               @db.Uuid
+  createdByUserId   String?               @db.Uuid
+  confirmedByUserId String?               @db.Uuid
+  dispensedByUserId String?               @db.Uuid
+  patientName       String
+  patientPhone      String?
+  pickupCode        String
+  quantity          Int
+  unitPriceFcfa     Int
+  totalPriceFcfa    Int
+  status            ReservationStatus     @default(PENDING)
+  expiresAt         DateTime
+  confirmedAt       DateTime?
+  dispensedAt       DateTime?
+  releasedAt        DateTime?
+  notes             String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  pharmacy          Pharmacy              @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+  inventoryItem     PharmacyInventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Restrict)
+  patientUser       User?                 @relation("PatientReservations", fields: [patientUserId], references: [id], onDelete: SetNull)
+  createdByUser     User?                 @relation("CreatedReservations", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  confirmedByUser   User?                 @relation("ConfirmedReservations", fields: [confirmedByUserId], references: [id], onDelete: SetNull)
+  dispensedByUser   User?                 @relation("DispensedReservations", fields: [dispensedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([pharmacyId, status])
+  @@index([pharmacyId, pickupCode])
+  @@index([status, expiresAt])
+  @@index([inventoryItemId])
+  @@map("reservations")
 }

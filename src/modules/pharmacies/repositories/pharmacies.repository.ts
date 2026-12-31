@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service.js';
 import type {
@@ -10,6 +11,7 @@ import type {
   PharmacyRoleValue,
   PharmacyStatusValue,
 } from '../dto/pharmacy-response.dto.js';
+import type { ReservationStatusValue } from '../dto/pharmacy-reservation.dto.js';
 import type { CreatedPharmacyRecord } from '../mappers/pharmacy.mapper.js';
 
 export interface CreatePharmacyScheduleInput {
@@ -168,6 +170,38 @@ export interface PharmacyWorkspaceRecord {
   membersCount: number;
   productsCount: number;
   lowStockAlertsCount: number;
+  pendingConfirmationsCount?: number;
+  readyPickupsCount?: number;
+  pendingReservations?: Array<{
+    id: string;
+    medicineLabel: string;
+    patientName: string;
+    quantity: number;
+    totalPriceFcfa: number;
+    status: 'PENDING_CONFIRMATION' | 'READY_FOR_PICKUP';
+    pickupCode: string | null;
+    expiresAt: Date;
+  }>;
+}
+
+export interface PharmacyReservationRecord {
+  id: string;
+  pharmacyId: string;
+  inventoryItemId: string;
+  medicineName: string;
+  packaging: string;
+  requiresPrescription: boolean;
+  patientName: string;
+  patientPhone: string | null;
+  pickupCode: string;
+  quantity: number;
+  unitPriceFcfa: number;
+  totalPriceFcfa: number;
+  status: ReservationStatusValue;
+  expiresAt: Date;
+  confirmedAt: Date | null;
+  dispensedAt: Date | null;
+  createdAt: Date;
 }
 
 export interface PharmacyInventoryRecord {
@@ -350,6 +384,56 @@ export interface PharmaciesRepository {
     | { kind: 'ok' }
     | { kind: 'not-found' }
     | { kind: 'has-reserved'; quantityReserved: number }
+  >;
+  findPharmacyReservations(
+    pharmacyId: string,
+  ): Promise<PharmacyReservationRecord[]>;
+  findPharmacyReservationByPickupCode(
+    pharmacyId: string,
+    pickupCode: string,
+  ): Promise<PharmacyReservationRecord | null>;
+  createCounterReservation(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    inventoryItemId: string;
+    patientName: string;
+    patientPhone: string | null;
+    quantity: number;
+    notes: string | null;
+  }): Promise<
+    | { kind: 'ok'; reservation: PharmacyReservationRecord }
+    | { kind: 'item-not-found' }
+    | { kind: 'insufficient-stock'; quantityAvailable: number }
+  >;
+  confirmPharmacyReservation(input: {
+    pharmacyId: string;
+    reservationId: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok'; reservation: PharmacyReservationRecord }
+    | { kind: 'not-found' }
+    | { kind: 'invalid-status' }
+    | { kind: 'expired' }
+  >;
+  markPharmacyReservationUnavailable(input: {
+    pharmacyId: string;
+    reservationId: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok'; reservation: PharmacyReservationRecord }
+    | { kind: 'not-found' }
+    | { kind: 'invalid-status' }
+  >;
+  completePharmacyPickup(input: {
+    pharmacyId: string;
+    pickupCode: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok'; reservation: PharmacyReservationRecord }
+    | { kind: 'not-found' }
+    | { kind: 'expired' }
+    | { kind: 'already-completed' }
+    | { kind: 'invalid-status' }
   >;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
@@ -841,27 +925,38 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
     pharmacyId: string,
     userId: string,
   ): Promise<PharmacyWorkspaceRecord | null> {
-    const [member, schedules, membersAgg, inventoryItems] = await Promise.all([
-      this.prisma.db.orm.public.PharmacyMember.where({
-        pharmacyId,
-        userId,
-      })
-        .include('pharmacy')
-        .first(),
-      this.prisma.db.orm.public.PharmacySchedule.where({
-        pharmacyId,
-      }).all(),
-      this.prisma.db.orm.public.PharmacyMember.where({
-        pharmacyId,
-      }).aggregate((agg) => ({ count: agg.count() })),
-      this.prisma.db.orm.public.PharmacyInventoryItem.where({
-        pharmacyId,
-      }).all(),
-    ]);
+    const [member, schedules, membersAgg, inventoryItems, activeReservations] =
+      await Promise.all([
+        this.prisma.db.orm.public.PharmacyMember.where({
+          pharmacyId,
+          userId,
+        })
+          .include('pharmacy')
+          .first(),
+        this.prisma.db.orm.public.PharmacySchedule.where({
+          pharmacyId,
+        }).all(),
+        this.prisma.db.orm.public.PharmacyMember.where({
+          pharmacyId,
+        }).aggregate((agg) => ({ count: agg.count() })),
+        this.prisma.db.orm.public.PharmacyInventoryItem.where({
+          pharmacyId,
+        }).all(),
+        this.prisma.db.orm.public.Reservation.where({ pharmacyId })
+          .where((r) => r.status.in(['PENDING', 'READY']))
+          .include('inventoryItem', (item) => item.include('medicine'))
+          .orderBy((r) => r.createdAt.desc())
+          .all(),
+      ]);
 
     if (!member) {
       return null;
     }
+
+    const now = new Date();
+    const validActive = activeReservations.filter((r) => r.expiresAt > now);
+    const pendingList = validActive.filter((r) => r.status === 'PENDING');
+    const readyList = validActive.filter((r) => r.status === 'READY');
 
     const lowStockAlertsCount = inventoryItems.filter((item) => {
       const available = Math.max(0, item.quantityOnHand - item.quantityReserved);
@@ -886,6 +981,18 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       membersCount: membersAgg.count,
       productsCount: inventoryItems.length,
       lowStockAlertsCount,
+      pendingConfirmationsCount: pendingList.length,
+      readyPickupsCount: readyList.length,
+      pendingReservations: pendingList.slice(0, 5).map((r) => ({
+        id: r.id,
+        medicineLabel: r.inventoryItem?.medicine.brandName ?? '',
+        patientName: r.patientName,
+        quantity: r.quantity,
+        totalPriceFcfa: r.totalPriceFcfa,
+        status: 'PENDING_CONFIRMATION' as const,
+        pickupCode: r.pickupCode,
+        expiresAt: r.expiresAt,
+      })),
     };
   }
 
@@ -1648,4 +1755,559 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       return { kind: 'ok' };
     });
   }
+
+  private async expireOverdueReservationsForPharmacy(
+    pharmacyId: string,
+    now: Date,
+  ): Promise<void> {
+    await this.prisma.db.transaction(async (tx) => {
+      const overdue = await tx.orm.public.Reservation.where({ pharmacyId })
+        .where((r) => r.status.in(['PENDING', 'READY']))
+        .where((r) => r.expiresAt.lte(now))
+        .all();
+
+      for (const reservation of overdue) {
+        await tx.orm.public.Reservation.where({
+          id: reservation.id,
+        }).updateFirst({
+          status: 'EXPIRED',
+          releasedAt: now,
+        });
+
+        const item = await tx.orm.public.PharmacyInventoryItem.where({
+          id: reservation.inventoryItemId,
+        }).first();
+
+        if (item) {
+          const nextReserved = Math.max(
+            0,
+            item.quantityReserved - reservation.quantity,
+          );
+          await tx.orm.public.PharmacyInventoryItem.where({
+            id: item.id,
+          }).updateFirst({
+            quantityReserved: nextReserved,
+          });
+
+          await tx.orm.public.StockMovement.create({
+            inventoryItemId: item.id,
+            type: 'RESERVATION_RELEASE',
+            quantityDelta: reservation.quantity,
+            quantityAfter: Math.max(0, item.quantityOnHand - nextReserved),
+            note: `Expiration réservation ${reservation.pickupCode}`,
+          });
+        }
+      }
+    });
+  }
+
+  async findPharmacyReservations(
+    pharmacyId: string,
+  ): Promise<PharmacyReservationRecord[]> {
+    const now = new Date();
+    await this.expireOverdueReservationsForPharmacy(pharmacyId, now);
+
+    const rows = await this.prisma.db.orm.public.Reservation.where({
+      pharmacyId,
+    })
+      .include('inventoryItem', (item) => item.include('medicine'))
+      .orderBy((r) => r.createdAt.desc())
+      .all();
+
+    return rows.map(mapReservationRow);
+  }
+
+  async findPharmacyReservationByPickupCode(
+    pharmacyId: string,
+    pickupCode: string,
+  ): Promise<PharmacyReservationRecord | null> {
+    const now = new Date();
+    await this.expireOverdueReservationsForPharmacy(pharmacyId, now);
+    const normalized = normalizePickupCode(pickupCode);
+
+    const row = await this.prisma.db.orm.public.Reservation.where({
+      pharmacyId,
+      pickupCode: normalized,
+    })
+      .include('inventoryItem', (item) => item.include('medicine'))
+      .orderBy((r) => r.createdAt.desc())
+      .first();
+
+    return row ? mapReservationRow(row) : null;
+  }
+
+  async createCounterReservation(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    inventoryItemId: string;
+    patientName: string;
+    patientPhone: string | null;
+    quantity: number;
+    notes: string | null;
+  }): Promise<
+    | { kind: 'ok'; reservation: PharmacyReservationRecord }
+    | { kind: 'item-not-found' }
+    | { kind: 'insufficient-stock'; quantityAvailable: number }
+  > {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+
+    return this.prisma.db.transaction(async (tx) => {
+      const item = await tx.orm.public.PharmacyInventoryItem.where({
+        id: input.inventoryItemId,
+        pharmacyId: input.pharmacyId,
+      })
+        .include('medicine')
+        .first();
+
+      if (!item) {
+        return { kind: 'item-not-found' };
+      }
+
+      const available = Math.max(0, item.quantityOnHand - item.quantityReserved);
+      if (available < input.quantity) {
+        return {
+          kind: 'insufficient-stock',
+          quantityAvailable: available,
+        };
+      }
+
+      const nextReserved = item.quantityReserved + input.quantity;
+      await tx.orm.public.PharmacyInventoryItem.where({
+        id: item.id,
+      }).updateFirst({
+        quantityReserved: nextReserved,
+      });
+
+      const pickupCode = await generateUniquePickupCode(tx, input.pharmacyId);
+      const totalPriceFcfa = item.priceFcfa * input.quantity;
+
+      const created = await tx.orm.public.Reservation.create({
+        pharmacyId: input.pharmacyId,
+        inventoryItemId: item.id,
+        createdByUserId: input.actorUserId,
+        confirmedByUserId: input.actorUserId,
+        patientName: input.patientName,
+        patientPhone: input.patientPhone,
+        pickupCode,
+        quantity: input.quantity,
+        unitPriceFcfa: item.priceFcfa,
+        totalPriceFcfa,
+        status: 'READY',
+        confirmedAt: now,
+        expiresAt,
+        notes: input.notes,
+      });
+
+      await tx.orm.public.StockMovement.create({
+        inventoryItemId: item.id,
+        actorId: input.actorUserId,
+        type: 'RESERVATION_HOLD',
+        quantityDelta: -input.quantity,
+        quantityAfter: Math.max(0, item.quantityOnHand - nextReserved),
+        note: `Réservation comptoir ${pickupCode}`,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_RESERVATION_CREATED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          reservationId: created.id,
+          pickupCode,
+          quantity: input.quantity,
+        },
+      });
+
+      return {
+        kind: 'ok',
+        reservation: {
+          id: created.id,
+          pharmacyId: created.pharmacyId,
+          inventoryItemId: created.inventoryItemId,
+          medicineName: item.medicine.brandName,
+          packaging: item.medicine.packaging,
+          requiresPrescription: item.medicine.requiresPrescription,
+          patientName: created.patientName,
+          patientPhone: created.patientPhone,
+          pickupCode: created.pickupCode,
+          quantity: created.quantity,
+          unitPriceFcfa: created.unitPriceFcfa,
+          totalPriceFcfa: created.totalPriceFcfa,
+          status: created.status as ReservationStatusValue,
+          expiresAt: created.expiresAt,
+          confirmedAt: created.confirmedAt,
+          dispensedAt: created.dispensedAt,
+          createdAt: created.createdAt,
+        },
+      };
+    });
+  }
+
+  async confirmPharmacyReservation(input: {
+    pharmacyId: string;
+    reservationId: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok'; reservation: PharmacyReservationRecord }
+    | { kind: 'not-found' }
+    | { kind: 'invalid-status' }
+    | { kind: 'expired' }
+  > {
+    const now = new Date();
+    return this.prisma.db.transaction(async (tx) => {
+      const existing = await tx.orm.public.Reservation.where({
+        id: input.reservationId,
+        pharmacyId: input.pharmacyId,
+      })
+        .include('inventoryItem', (item) => item.include('medicine'))
+        .first();
+
+      if (!existing) {
+        return { kind: 'not-found' };
+      }
+
+      if (existing.status !== 'PENDING') {
+        return { kind: 'invalid-status' };
+      }
+
+      if (existing.expiresAt <= now) {
+        await tx.orm.public.Reservation.where({
+          id: existing.id,
+        }).updateFirst({
+          status: 'EXPIRED',
+          releasedAt: now,
+        });
+
+        const nextReserved = Math.max(
+          0,
+          (existing.inventoryItem?.quantityReserved ?? 0) - existing.quantity,
+        );
+        await tx.orm.public.PharmacyInventoryItem.where({
+          id: existing.inventoryItemId,
+        }).updateFirst({
+          quantityReserved: nextReserved,
+        });
+
+        await tx.orm.public.StockMovement.create({
+          inventoryItemId: existing.inventoryItemId,
+          type: 'RESERVATION_RELEASE',
+          quantityDelta: existing.quantity,
+          quantityAfter: Math.max(
+            0,
+            (existing.inventoryItem?.quantityOnHand ?? 0) - nextReserved,
+          ),
+          note: `Expiration réservation ${existing.pickupCode}`,
+        });
+
+        return { kind: 'expired' };
+      }
+
+      const updated = await tx.orm.public.Reservation.where({
+        id: existing.id,
+      }).updateFirst({
+        status: 'READY',
+        confirmedAt: now,
+        confirmedByUserId: input.actorUserId,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_RESERVATION_CONFIRMED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          reservationId: existing.id,
+          pickupCode: existing.pickupCode,
+        },
+      });
+
+      return {
+        kind: 'ok',
+        reservation: mapReservationRow({
+          ...existing,
+          status: updated?.status ?? 'READY',
+          confirmedAt: updated?.confirmedAt ?? now,
+        }),
+      };
+    });
+  }
+
+  async markPharmacyReservationUnavailable(input: {
+    pharmacyId: string;
+    reservationId: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok'; reservation: PharmacyReservationRecord }
+    | { kind: 'not-found' }
+    | { kind: 'invalid-status' }
+  > {
+    const now = new Date();
+    return this.prisma.db.transaction(async (tx) => {
+      const existing = await tx.orm.public.Reservation.where({
+        id: input.reservationId,
+        pharmacyId: input.pharmacyId,
+      })
+        .include('inventoryItem', (item) => item.include('medicine'))
+        .first();
+
+      if (!existing) {
+        return { kind: 'not-found' };
+      }
+
+      if (existing.status !== 'PENDING' && existing.status !== 'READY') {
+        return { kind: 'invalid-status' };
+      }
+
+      const updated = await tx.orm.public.Reservation.where({
+        id: existing.id,
+      }).updateFirst({
+        status: 'UNAVAILABLE',
+        releasedAt: now,
+      });
+
+      const nextReserved = Math.max(
+        0,
+        (existing.inventoryItem?.quantityReserved ?? 0) - existing.quantity,
+      );
+      await tx.orm.public.PharmacyInventoryItem.where({
+        id: existing.inventoryItemId,
+      }).updateFirst({
+        quantityReserved: nextReserved,
+      });
+
+      await tx.orm.public.StockMovement.create({
+        inventoryItemId: existing.inventoryItemId,
+        actorId: input.actorUserId,
+        type: 'RESERVATION_RELEASE',
+        quantityDelta: existing.quantity,
+        quantityAfter: Math.max(
+          0,
+          (existing.inventoryItem?.quantityOnHand ?? 0) - nextReserved,
+        ),
+        note: `Réservation indisponible ${existing.pickupCode}`,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_RESERVATION_UNAVAILABLE',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          reservationId: existing.id,
+          pickupCode: existing.pickupCode,
+        },
+      });
+
+      return {
+        kind: 'ok',
+        reservation: mapReservationRow({
+          ...existing,
+          status: updated?.status ?? 'UNAVAILABLE',
+        }),
+      };
+    });
+  }
+
+  async completePharmacyPickup(input: {
+    pharmacyId: string;
+    pickupCode: string;
+    actorUserId: string;
+  }): Promise<
+    | { kind: 'ok'; reservation: PharmacyReservationRecord }
+    | { kind: 'not-found' }
+    | { kind: 'expired' }
+    | { kind: 'already-completed' }
+    | { kind: 'invalid-status' }
+  > {
+    const now = new Date();
+    const normalized = normalizePickupCode(input.pickupCode);
+
+    return this.prisma.db.transaction(async (tx) => {
+      const existing = await tx.orm.public.Reservation.where({
+        pharmacyId: input.pharmacyId,
+        pickupCode: normalized,
+      })
+        .include('inventoryItem', (item) => item.include('medicine'))
+        .orderBy((r) => r.createdAt.desc())
+        .first();
+
+      if (!existing) {
+        return { kind: 'not-found' };
+      }
+
+      if (existing.status === 'COMPLETED') {
+        return { kind: 'already-completed' };
+      }
+
+      if (existing.status === 'EXPIRED') {
+        return { kind: 'expired' };
+      }
+
+      if (existing.status !== 'PENDING' && existing.status !== 'READY') {
+        return { kind: 'invalid-status' };
+      }
+
+      if (existing.expiresAt <= now) {
+        await tx.orm.public.Reservation.where({
+          id: existing.id,
+        }).updateFirst({
+          status: 'EXPIRED',
+          releasedAt: now,
+        });
+
+        const nextReserved = Math.max(
+          0,
+          (existing.inventoryItem?.quantityReserved ?? 0) - existing.quantity,
+        );
+        await tx.orm.public.PharmacyInventoryItem.where({
+          id: existing.inventoryItemId,
+        }).updateFirst({
+          quantityReserved: nextReserved,
+        });
+
+        await tx.orm.public.StockMovement.create({
+          inventoryItemId: existing.inventoryItemId,
+          type: 'RESERVATION_RELEASE',
+          quantityDelta: existing.quantity,
+          quantityAfter: Math.max(
+            0,
+            (existing.inventoryItem?.quantityOnHand ?? 0) - nextReserved,
+          ),
+          note: `Expiration réservation ${existing.pickupCode}`,
+        });
+
+        return { kind: 'expired' };
+      }
+
+      const nextOnHand = Math.max(
+        0,
+        (existing.inventoryItem?.quantityOnHand ?? 0) - existing.quantity,
+      );
+      const nextReserved = Math.max(
+        0,
+        (existing.inventoryItem?.quantityReserved ?? 0) - existing.quantity,
+      );
+
+      await tx.orm.public.PharmacyInventoryItem.where({
+        id: existing.inventoryItemId,
+      }).updateFirst({
+        quantityOnHand: nextOnHand,
+        quantityReserved: nextReserved,
+      });
+
+      const updated = await tx.orm.public.Reservation.where({
+        id: existing.id,
+      }).updateFirst({
+        status: 'COMPLETED',
+        confirmedAt: existing.confirmedAt ?? now,
+        confirmedByUserId: existing.confirmedByUserId ?? input.actorUserId,
+        dispensedAt: now,
+        dispensedByUserId: input.actorUserId,
+      });
+
+      await tx.orm.public.StockMovement.create({
+        inventoryItemId: existing.inventoryItemId,
+        actorId: input.actorUserId,
+        type: 'RESERVATION_DISPENSE',
+        quantityDelta: -existing.quantity,
+        quantityAfter: nextOnHand,
+        note: `Remise au comptoir ${existing.pickupCode}`,
+      });
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_RESERVATION_DISPENSED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          reservationId: existing.id,
+          pickupCode: existing.pickupCode,
+          quantity: existing.quantity,
+        },
+      });
+
+      return {
+        kind: 'ok',
+        reservation: mapReservationRow({
+          ...existing,
+          status: updated?.status ?? 'COMPLETED',
+          confirmedAt: updated?.confirmedAt ?? existing.confirmedAt ?? now,
+          dispensedAt: updated?.dispensedAt ?? now,
+        }),
+      };
+    });
+  }
+}
+
+function normalizePickupCode(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 6) {
+    return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  }
+  return raw.trim();
+}
+
+async function generateUniquePickupCode(
+  tx: Parameters<Parameters<PrismaService['db']['transaction']>[0]>[0],
+  pharmacyId: string,
+): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = `${randomInt(100, 999)}-${randomInt(100, 999)}`;
+    const existing = await tx.orm.public.Reservation.where({
+      pharmacyId,
+      pickupCode: code,
+    })
+      .where((r) => r.status.in(['PENDING', 'READY']))
+      .first();
+    if (!existing) {
+      return code;
+    }
+  }
+  return `${randomInt(100, 999)}-${randomInt(100, 999)}`;
+}
+
+function mapReservationRow(row: {
+  id: string;
+  pharmacyId: string;
+  inventoryItemId: string;
+  patientName: string;
+  patientPhone: string | null;
+  pickupCode: string;
+  quantity: number;
+  unitPriceFcfa: number;
+  totalPriceFcfa: number;
+  status: string;
+  expiresAt: Date;
+  confirmedAt: Date | null;
+  dispensedAt: Date | null;
+  createdAt: Date;
+  inventoryItem: {
+    medicine: {
+      brandName: string;
+      packaging: string;
+      requiresPrescription: boolean;
+    };
+  } | null;
+}): PharmacyReservationRecord {
+  return {
+    id: row.id,
+    pharmacyId: row.pharmacyId,
+    inventoryItemId: row.inventoryItemId,
+    medicineName: row.inventoryItem?.medicine.brandName ?? '',
+    packaging: row.inventoryItem?.medicine.packaging ?? '',
+    requiresPrescription: row.inventoryItem?.medicine.requiresPrescription ?? false,
+    patientName: row.patientName,
+    patientPhone: row.patientPhone,
+    pickupCode: row.pickupCode,
+    quantity: row.quantity,
+    unitPriceFcfa: row.unitPriceFcfa,
+    totalPriceFcfa: row.totalPriceFcfa,
+    status: row.status as ReservationStatusValue,
+    expiresAt: row.expiresAt,
+    confirmedAt: row.confirmedAt,
+    dispensedAt: row.dispensedAt,
+    createdAt: row.createdAt,
+  };
 }

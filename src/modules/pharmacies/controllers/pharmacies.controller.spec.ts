@@ -159,6 +159,12 @@ describe('PharmaciesController', () => {
       addPharmacyInventoryItem: vi.fn(async () => ({ kind: 'medicine-not-found' as const })),
       updatePharmacyInventoryItem: vi.fn(async () => ({ kind: 'not-found' as const })),
       removePharmacyInventoryItem: vi.fn(async () => ({ kind: 'not-found' as const })),
+      findPharmacyReservations: vi.fn(async () => []),
+      findPharmacyReservationByPickupCode: vi.fn(async () => null),
+      createCounterReservation: vi.fn(async () => ({ kind: 'item-not-found' as const })),
+      confirmPharmacyReservation: vi.fn(async () => ({ kind: 'not-found' as const })),
+      markPharmacyReservationUnavailable: vi.fn(async () => ({ kind: 'not-found' as const })),
+      completePharmacyPickup: vi.fn(async () => ({ kind: 'not-found' as const })),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
@@ -941,6 +947,123 @@ describe('PharmaciesController', () => {
         .expect(409);
 
       expect(res.body.code).toBe('INVENTORY_ITEM_HAS_RESERVED_STOCK');
+    });
+  });
+
+  describe('Counter reservations & pickup endpoints', () => {
+    const PHARMACY_ID = '22222222-2222-4222-8222-222222222222';
+    const ITEM_ID = '66666666-6666-4666-8666-666666666666';
+    const RESERVATION_ID = '77777777-7777-4777-8777-777777777777';
+
+    const baseReservation = {
+      id: RESERVATION_ID,
+      pharmacyId: PHARMACY_ID,
+      inventoryItemId: ITEM_ID,
+      medicineName: 'Paracétamol 1000 mg',
+      packaging: 'Boîte de 8 comprimés',
+      requiresPrescription: false,
+      patientName: 'Clarisse Fotso',
+      patientPhone: '+237691234812',
+      pickupCode: '742-910',
+      quantity: 1,
+      unitPriceFcfa: 1200,
+      totalPriceFcfa: 1200,
+      status: 'PENDING' as const,
+      expiresAt: new Date('2026-12-31T23:59:00.000Z'),
+      confirmedAt: null,
+      dispensedAt: null,
+      createdAt: new Date('2026-12-31T22:00:00.000Z'),
+    };
+
+    it('lists pharmacy reservations with status counters', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.STAFF,
+      }));
+      pharmaciesRepository.findPharmacyReservations = vi.fn(async () => [
+        baseReservation as never,
+      ]);
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/reservations`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+
+      expect(res.body.allCount).toBe(1);
+      expect(res.body.pendingCount).toBe(1);
+      expect(res.body.items[0].pickupCode).toBe('742-910');
+    });
+
+    it('confirms, marks unavailable, looks up by code, and completes pickup', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.PHARMACIST,
+      }));
+      pharmaciesRepository.confirmPharmacyReservation = vi.fn(async () => ({
+        kind: 'ok' as const,
+        reservation: {
+          ...baseReservation,
+          status: 'READY' as never,
+          confirmedAt: new Date('2026-12-31T22:10:00.000Z'),
+        },
+      }));
+      pharmaciesRepository.findPharmacyReservationByPickupCode = vi.fn(
+        async () =>
+          ({
+            ...baseReservation,
+            status: 'READY',
+          }) as never,
+      );
+      pharmaciesRepository.completePharmacyPickup = vi.fn(async () => ({
+        kind: 'ok' as const,
+        reservation: {
+          ...baseReservation,
+          status: 'COMPLETED' as never,
+          dispensedAt: new Date('2026-12-31T22:20:00.000Z'),
+        },
+      }));
+
+      const confirmed = await request(app.getHttpServer())
+        .patch(
+          `/api/v1/pharmacies/${PHARMACY_ID}/reservations/${RESERVATION_ID}/confirm`,
+        )
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+      expect(confirmed.body.status).toBe('READY');
+
+      const lookedUp = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/reservations/pickup/742-910`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+      expect(lookedUp.body.patientName).toBe('Clarisse Fotso');
+
+      const completed = await request(app.getHttpServer())
+        .post(`/api/v1/pharmacies/${PHARMACY_ID}/reservations/pickup`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ pickupCode: '742-910' })
+        .expect(200);
+      expect(completed.body.status).toBe('COMPLETED');
+    });
+
+    it('rejects expired pickup with 422 RESERVATION_EXPIRED', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.OWNER,
+      }));
+      pharmaciesRepository.completePharmacyPickup = vi.fn(async () => ({
+        kind: 'expired' as const,
+      }));
+
+      const res = await request(app.getHttpServer())
+        .post(`/api/v1/pharmacies/${PHARMACY_ID}/reservations/pickup`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ pickupCode: '742-910' })
+        .expect(422);
+
+      expect(res.body.code).toBe('RESERVATION_EXPIRED');
     });
   });
 });

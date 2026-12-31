@@ -116,6 +116,12 @@ describe('UsersController', () => {
       addPharmacyInventoryItem: vi.fn(async () => ({ kind: 'medicine-not-found' as const })),
       updatePharmacyInventoryItem: vi.fn(async () => ({ kind: 'not-found' as const })),
       removePharmacyInventoryItem: vi.fn(async () => ({ kind: 'not-found' as const })),
+      findPharmacyReservations: vi.fn(async () => []),
+      findPharmacyReservationByPickupCode: vi.fn(async () => null),
+      createCounterReservation: vi.fn(async () => ({ kind: 'item-not-found' as const })),
+      confirmPharmacyReservation: vi.fn(async () => ({ kind: 'not-found' as const })),
+      markPharmacyReservationUnavailable: vi.fn(async () => ({ kind: 'not-found' as const })),
+      completePharmacyPickup: vi.fn(async () => ({ kind: 'not-found' as const })),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
