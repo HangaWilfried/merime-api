@@ -147,6 +147,8 @@ describe('PharmaciesController', () => {
       findPharmacyDossierViewById: vi.fn(async () => null),
       upsertPharmacyDocument: vi.fn(async () => null),
       reviewPharmacyDocument: vi.fn(async () => ({ kind: 'not-found' as const })),
+      findPharmacySchedules: vi.fn(async () => []),
+      replacePharmacySchedules: vi.fn(async () => []),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
@@ -570,6 +572,106 @@ describe('PharmaciesController', () => {
 
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(deleteObjectMock).toHaveBeenCalledWith(oldStorageKey);
+    });
+  });
+
+  describe('Pharmacy schedules & guard duty', () => {
+    const PHARMACY_ID = '00000000-0000-4000-8000-000000000010';
+
+    it('returns 200 with schedules for active pharmacy member', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.STAFF,
+      }));
+      pharmaciesRepository.findPharmacySchedules = vi.fn(async () => [
+        {
+          id: '00000000-0000-4000-8000-000000000031',
+          type: ScheduleTypeValue.REGULAR,
+          dayOfWeek: DayOfWeekValue.MONDAY,
+          openTime: '08:00',
+          closeTime: '20:00',
+        },
+      ]);
+
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/schedules`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+
+      expect(response.body.pharmacyId).toBe(PHARMACY_ID);
+      expect(response.body.schedules).toHaveLength(1);
+    });
+
+    it('forbids STAFF from updating schedules with 403', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.STAFF,
+      }));
+
+      const response = await request(app.getHttpServer())
+        .put(`/api/v1/pharmacies/${PHARMACY_ID}/schedules`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({
+          schedules: [
+            {
+              type: ScheduleTypeValue.REGULAR,
+              dayOfWeek: DayOfWeekValue.MONDAY,
+              openTime: '08:00',
+              closeTime: '20:00',
+            },
+          ],
+        })
+        .expect(403);
+
+      expect(response.body.code).toBe('PHARMACY_ROLE_FORBIDDEN');
+    });
+
+    it('updates schedules for OWNER and rejects missing regular schedule with 400', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.OWNER,
+      }));
+
+      const invalidRes = await request(app.getHttpServer())
+        .put(`/api/v1/pharmacies/${PHARMACY_ID}/schedules`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({ schedules: [] })
+        .expect(400);
+
+      expect(invalidRes.body.code).toBe('PHARMACY_REGULAR_SCHEDULE_REQUIRED');
+
+      pharmaciesRepository.replacePharmacySchedules = vi.fn(async (input) =>
+        input.schedules.map((s, idx) => ({
+          id: `00000000-0000-4000-8000-00000000004${idx}`,
+          ...s,
+        })),
+      );
+
+      const response = await request(app.getHttpServer())
+        .put(`/api/v1/pharmacies/${PHARMACY_ID}/schedules`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({
+          schedules: [
+            {
+              type: ScheduleTypeValue.REGULAR,
+              dayOfWeek: DayOfWeekValue.MONDAY,
+              openTime: '08:00',
+              closeTime: '20:00',
+            },
+            {
+              type: ScheduleTypeValue.GUARD,
+              dayOfWeek: DayOfWeekValue.FRIDAY,
+              openTime: '20:00',
+              closeTime: '08:00',
+            },
+          ],
+        })
+        .expect(200);
+
+      expect(response.body.schedules).toHaveLength(2);
     });
   });
 });

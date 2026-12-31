@@ -104,6 +104,8 @@ describe('UsersController', () => {
       findPharmacyDossierViewById: vi.fn(async () => null),
       upsertPharmacyDocument: vi.fn(async () => null),
       reviewPharmacyDocument: vi.fn(async () => ({ kind: 'not-found' as const })),
+      findPharmacySchedules: vi.fn(async () => []),
+      replacePharmacySchedules: vi.fn(async () => []),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,

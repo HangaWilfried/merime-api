@@ -72,6 +72,8 @@ describe('AdminController', () => {
             }
           : { kind: 'not-found' as const },
       ),
+      findPharmacySchedules: vi.fn(async () => []),
+      replacePharmacySchedules: vi.fn(async () => []),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 3,
         activeCount: 142,

@@ -26,6 +26,10 @@ import {
   ScheduleTypeValue,
 } from '../dto/create-pharmacy.dto.js';
 import type { PharmacyDossierViewDto } from '../dto/pharmacy-dossier-view.dto.js';
+import type {
+  PharmacySchedulesResponseDto,
+  UpdatePharmacySchedulesDto,
+} from '../dto/pharmacy-schedules.dto.js';
 import type { PharmacyWorkspaceDto } from '../dto/pharmacy-workspace.dto.js';
 import type {
   PharmacyDocumentStatusValue,
@@ -659,6 +663,67 @@ export class PharmaciesService {
       });
     }
     return { id: result.id, status: result.status };
+  }
+
+  async getPharmacySchedules(
+    pharmacyId: string,
+  ): Promise<PharmacySchedulesResponseDto> {
+    const schedules =
+      await this.pharmaciesRepository.findPharmacySchedules(pharmacyId);
+    return {
+      pharmacyId,
+      schedules,
+    };
+  }
+
+  async updatePharmacySchedules(
+    pharmacyId: string,
+    userId: string,
+    payload: UpdatePharmacySchedulesDto,
+  ): Promise<PharmacySchedulesResponseDto> {
+    const hasRegular = payload.schedules.some(
+      (s) => s.type === ScheduleTypeValue.REGULAR,
+    );
+    if (!hasRegular) {
+      throw new BadRequestException({
+        code: 'PHARMACY_REGULAR_SCHEDULE_REQUIRED',
+        message: 'Au moins un créneau horaire régulier est requis.',
+        details: {},
+      });
+    }
+
+    const slotCounts = new Map<string, number>();
+    for (const slot of payload.schedules) {
+      if (slot.openTime === slot.closeTime) {
+        throw new BadRequestException({
+          code: 'PHARMACY_INVALID_SCHEDULE_SLOT',
+          message:
+            "L'heure d'ouverture et de fermeture d'un créneau doivent être différentes.",
+          details: {},
+        });
+      }
+      const key = `${slot.type}:${slot.dayOfWeek}`;
+      const nextCount = (slotCounts.get(key) ?? 0) + 1;
+      if (nextCount > 3) {
+        throw new BadRequestException({
+          code: 'PHARMACY_TOO_MANY_SLOTS',
+          message: 'Maximum 3 créneaux autorisés par jour.',
+          details: { dayOfWeek: slot.dayOfWeek, type: slot.type },
+        });
+      }
+      slotCounts.set(key, nextCount);
+    }
+
+    const schedules = await this.pharmaciesRepository.replacePharmacySchedules({
+      pharmacyId,
+      actorUserId: userId,
+      schedules: payload.schedules,
+    });
+
+    return {
+      pharmacyId,
+      schedules,
+    };
   }
 }
 

@@ -38,6 +38,10 @@ import {
 } from '../dto/create-pharmacy.dto.js';
 import { PharmacyDossierViewDto } from '../dto/pharmacy-dossier-view.dto.js';
 import { PharmacyRoleValue } from '../dto/pharmacy-response.dto.js';
+import {
+  PharmacySchedulesResponseDto,
+  UpdatePharmacySchedulesDto,
+} from '../dto/pharmacy-schedules.dto.js';
 import { PharmacyWorkspaceDto } from '../dto/pharmacy-workspace.dto.js';
 import {
   PresignedPharmacyDocumentDto,
@@ -211,6 +215,51 @@ export class PharmaciesController {
     @Body() payload: CreatePharmacyDocumentDto,
   ): Promise<PharmacyDossierViewDto> {
     return this.pharmaciesService.updatePharmacyDocument(
+      pharmacyId,
+      request.authenticatedUser.id,
+      payload,
+    );
+  }
+
+  @Get(':pharmacyId/schedules')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: "Consulter les horaires et créneaux de garde de l'officine",
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacySchedulesResponseDto })
+  @ApiBadRequestResponse({ description: "Identifiant d'officine invalide" })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({
+    description: "Accès refusé à cette officine ou officine non active",
+  })
+  getPharmacySchedules(
+    @Param('pharmacyId') pharmacyId: string,
+  ): Promise<PharmacySchedulesResponseDto> {
+    return this.pharmaciesService.getPharmacySchedules(pharmacyId);
+  }
+
+  @Put(':pharmacyId/schedules')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @RequirePharmacyRoles(PharmacyRoleValue.OWNER, PharmacyRoleValue.PHARMACIST)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: "Mettre à jour les horaires et créneaux de garde de l'officine",
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacySchedulesResponseDto })
+  @ApiBadRequestResponse({ description: 'Créneaux horaires invalides' })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({
+    description: "Accès refusé à cette officine ou rôle insuffisant",
+  })
+  updatePharmacySchedules(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Body() payload: UpdatePharmacySchedulesDto,
+  ): Promise<PharmacySchedulesResponseDto> {
+    return this.pharmaciesService.updatePharmacySchedules(
       pharmacyId,
       request.authenticatedUser.id,
       payload,

@@ -221,6 +221,14 @@ export interface PharmaciesRepository {
     | { kind: 'ok'; id: string; status: PharmacyDocumentStatusValue }
     | { kind: 'not-found' }
   >;
+  findPharmacySchedules(
+    pharmacyId: string,
+  ): Promise<Array<CreatePharmacyScheduleInput & { id: string }>>;
+  replacePharmacySchedules(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    schedules: CreatePharmacyScheduleInput[];
+  }): Promise<Array<CreatePharmacyScheduleInput & { id: string }>>;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
   findAdminPharmacies(
@@ -941,6 +949,62 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         id: document.id,
         status: input.status as PharmacyDocumentStatusValue,
       };
+    });
+  }
+
+  async findPharmacySchedules(
+    pharmacyId: string,
+  ): Promise<Array<CreatePharmacyScheduleInput & { id: string }>> {
+    const schedules = await this.prisma.db.orm.public.PharmacySchedule.where({
+      pharmacyId,
+    }).all();
+
+    return schedules.map((s) => ({
+      id: s.id,
+      type: s.type as ScheduleTypeValue,
+      dayOfWeek: s.dayOfWeek as DayOfWeekValue,
+      openTime: s.openTime,
+      closeTime: s.closeTime,
+    }));
+  }
+
+  async replacePharmacySchedules(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    schedules: CreatePharmacyScheduleInput[];
+  }): Promise<Array<CreatePharmacyScheduleInput & { id: string }>> {
+    return this.prisma.db.transaction(async (tx) => {
+      await tx.orm.public.PharmacySchedule.where({
+        pharmacyId: input.pharmacyId,
+      }).deleteAll();
+
+      const created: Array<CreatePharmacyScheduleInput & { id: string }> = [];
+      for (const slot of input.schedules) {
+        const record = await tx.orm.public.PharmacySchedule.create({
+          pharmacyId: input.pharmacyId,
+          type: slot.type,
+          dayOfWeek: slot.dayOfWeek,
+          openTime: slot.openTime,
+          closeTime: slot.closeTime,
+        });
+        created.push({
+          id: record.id,
+          type: record.type as ScheduleTypeValue,
+          dayOfWeek: record.dayOfWeek as DayOfWeekValue,
+          openTime: record.openTime,
+          closeTime: record.closeTime,
+        });
+      }
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_SCHEDULES_UPDATED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: { count: created.length },
+      });
+
+      return created;
     });
   }
 }
