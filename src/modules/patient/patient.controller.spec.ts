@@ -16,6 +16,7 @@ import { DayOfWeekValue, ScheduleTypeValue } from '../pharmacies/dto/create-phar
 import { ReservationStatusValue } from '../pharmacies/dto/pharmacy-reservation.dto.js';
 import { PatientModule } from './patient.module.js';
 import { PATIENT_REPOSITORY, type PatientRepository } from './patient.repository.js';
+import { PaymentsService } from '../payments/payments.service.js';
 
 describe('PatientController', () => {
   let app: INestApplication<App>;
@@ -126,6 +127,10 @@ describe('PatientController', () => {
       .useValue(authRepository)
       .overrideProvider(PATIENT_REPOSITORY)
       .useValue(patientRepository)
+      .overrideProvider(PaymentsService)
+      .useValue({
+        verifyUnlockToken: vi.fn(async (token?: string) => token === 'valid-unlock-token'),
+      })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -145,14 +150,24 @@ describe('PatientController', () => {
     await app.close();
   });
 
-  it('searches public medicine offers without authentication', async () => {
-    const res = await request(app.getHttpServer())
+  it('hides pharmacy list until unlocked and returns offers with valid unlockToken', async () => {
+    const locked = await request(app.getHttpServer())
       .get('/api/v1/patient/medicines?q=Doliprane&city=Douala')
       .expect(200);
 
-    expect(res.body.items).toHaveLength(1);
-    expect(res.body.items[0].brandName).toBe('Doliprane 1000 mg');
-    expect(res.body.cities).toEqual(['Douala']);
+    expect(locked.body.unlocked).toBe(false);
+    expect(locked.body.availableOffersCount).toBe(1);
+    expect(locked.body.items).toEqual([]);
+
+    const unlocked = await request(app.getHttpServer())
+      .get('/api/v1/patient/medicines?q=Doliprane&city=Douala')
+      .set('x-merime-unlock-token', 'valid-unlock-token')
+      .expect(200);
+
+    expect(unlocked.body.unlocked).toBe(true);
+    expect(unlocked.body.items).toHaveLength(1);
+    expect(unlocked.body.items[0].brandName).toBe('Doliprane 1000 mg');
+    expect(unlocked.body.cities).toEqual(['Douala']);
   });
 
   it('rejects unauthenticated reservation creation with 401', async () => {

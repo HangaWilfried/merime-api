@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -52,13 +53,16 @@ export class PatientController {
   @ApiQuery({ name: 'neighborhood', required: false, type: String })
   @ApiQuery({ name: 'guardOnly', required: false, type: Boolean })
   @ApiQuery({ name: 'requiresPrescription', required: false, type: Boolean })
+  @ApiQuery({ name: 'unlockToken', required: false, type: String })
   @ApiOkResponse({ type: PatientMedicineSearchResponseDto })
   searchMedicines(
+    @Headers('x-merime-unlock-token') unlockTokenHeader?: string,
     @Query('q') query?: string,
     @Query('city') city?: string,
     @Query('neighborhood') neighborhood?: string,
     @Query('guardOnly') guardOnly?: string,
     @Query('requiresPrescription') requiresPrescription?: string,
+    @Query('unlockToken') unlockTokenQuery?: string,
   ): Promise<PatientMedicineSearchResponseDto> {
     return this.patientService.searchMedicineOffers({
       q: query,
@@ -71,6 +75,7 @@ export class PatientController {
           : requiresPrescription === 'false'
             ? false
             : undefined,
+      unlockToken: unlockTokenHeader ?? unlockTokenQuery,
     });
   }
 

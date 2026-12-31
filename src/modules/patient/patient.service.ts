@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DayOfWeekValue, ScheduleTypeValue } from '../pharmacies/dto/create-pharmacy.dto.js';
+import { PaymentsService } from '../payments/payments.service.js';
 import type {
   CreatePatientReservationDto,
   PatientGuardPharmaciesResponseDto,
@@ -26,6 +27,7 @@ export class PatientService {
   constructor(
     @Inject(PATIENT_REPOSITORY)
     private readonly patientRepository: PatientRepository,
+    private readonly paymentsService: PaymentsService,
   ) {}
 
   async searchMedicineOffers(filter: {
@@ -34,8 +36,12 @@ export class PatientService {
     neighborhood?: string;
     guardOnly?: boolean;
     requiresPrescription?: boolean;
+    unlockToken?: string;
   }): Promise<PatientMedicineSearchResponseDto> {
-    const offers = await this.patientRepository.findActiveOffers();
+    const [offers, unlocked] = await Promise.all([
+      this.patientRepository.findActiveOffers(),
+      this.paymentsService.verifyUnlockToken(filter.unlockToken),
+    ]);
     const now = new Date();
 
     const cities = Array.from(new Set(offers.map((o) => o.city))).sort();
@@ -71,7 +77,13 @@ export class PatientService {
         return true;
       });
 
-    return { items: mapped, cities, neighborhoods };
+    return {
+      unlocked,
+      availableOffersCount: mapped.length,
+      items: unlocked ? mapped : [],
+      cities,
+      neighborhoods,
+    };
   }
 
   async listGuardPharmacies(filter: {

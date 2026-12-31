@@ -69,6 +69,25 @@ enum ReservationStatus {
   EXPIRED
 }
 
+enum PaymentStatus {
+  CREATED
+  PENDING
+  AUTHORIZED
+  COMPLETED
+  FAILED
+  CANCELLED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  CAMPAY
+}
+
+enum PaymentMethod {
+  MTN_MOMO
+  ORANGE_MONEY
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
@@ -94,6 +113,7 @@ model User {
   createdReservations   Reservation[] @relation("CreatedReservations")
   confirmedReservations Reservation[] @relation("ConfirmedReservations")
   dispensedReservations Reservation[] @relation("DispensedReservations")
+  paymentTransactions   PaymentTransaction[]
 
   @@map("users")
 }
@@ -288,4 +308,49 @@ model Reservation {
   @@index([status, expiresAt])
   @@index([inventoryItemId])
   @@map("reservations")
+}
+
+model PaymentTransaction {
+  id                String                @id @default(uuid()) @db.Uuid
+  externalReference String?
+  idempotencyKey    String                @unique
+  provider          PaymentProvider       @default(CAMPAY)
+  method            PaymentMethod
+  purpose           String
+  amountFcfa        Int
+  currency          String                @default("XAF")
+  status            PaymentStatus         @default(CREATED)
+  payerPhone        String
+  searchContext     Json?
+  userId            String?               @db.Uuid
+  unlockTokenHash   String?               @unique
+  unlockExpiresAt   DateTime?
+  ussdCode          String?
+  attempts          Int                   @default(1)
+  lastError         String?
+  completedAt       DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  user              User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  webhookEvents     PaymentWebhookEvent[]
+
+  @@index([externalReference])
+  @@index([status])
+  @@map("payment_transactions")
+}
+
+model PaymentWebhookEvent {
+  id                String              @id @default(uuid()) @db.Uuid
+  paymentId         String?             @db.Uuid
+  provider          PaymentProvider     @default(CAMPAY)
+  externalReference String
+  eventKey          String              @unique
+  payload           Json
+  signatureValid    Boolean
+  processedAt       DateTime?
+  createdAt         DateTime            @default(now())
+  payment           PaymentTransaction? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  @@index([externalReference])
+  @@map("payment_webhook_events")
 }

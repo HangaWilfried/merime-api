@@ -70,6 +70,12 @@ export class PatientMedicineOfferDto {
 }
 
 export class PatientMedicineSearchResponseDto {
+  @ApiProperty()
+  unlocked!: boolean;
+
+  @ApiProperty()
+  availableOffersCount!: number;
+
   @ApiProperty({ type: [PatientMedicineOfferDto] })
   items!: PatientMedicineOfferDto[];
 

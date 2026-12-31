@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module.js';
 import { DatabaseModule } from '../../database/database.module.js';
+import { PaymentsModule } from '../payments/payments.module.js';
 import { PatientController } from './patient.controller.js';
 import {
   PATIENT_REPOSITORY,
@@ -9,7 +10,7 @@ import {
 import { PatientService } from './patient.service.js';
 
 @Module({
-  imports: [DatabaseModule, AuthModule],
+  imports: [DatabaseModule, AuthModule, PaymentsModule],
   controllers: [PatientController],
   providers: [
     PatientService,
