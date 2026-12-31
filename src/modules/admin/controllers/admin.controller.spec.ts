@@ -24,6 +24,11 @@ import {
 } from '../../pharmacies/repositories/pharmacies.repository.js';
 import { OBJECT_STORAGE } from '../../storage/storage.types.js';
 import { PharmacyRejectionReasonValue } from '../dto/admin-pharmacy-dossier.dto.js';
+import { PharmacySuspensionReasonValue } from '../dto/admin-pharmacy-detail.dto.js';
+import {
+  CATALOG_REPOSITORY,
+  type CatalogRepository,
+} from '../../catalog/catalog.repository.js';
 import { AdminModule } from '../admin.module.js';
 
 describe('AdminController', () => {
@@ -88,6 +93,21 @@ describe('AdminController', () => {
           createdAt: new Date('2026-12-30T19:00:00.000Z'),
         },
       ]),
+      findAdminPharmacies: vi.fn(async () => ({
+        items: [
+          {
+            id: '00000000-0000-4000-8000-000000000011',
+            name: "Pharmacie d'Akwa",
+            city: 'Douala',
+            neighborhood: 'Akwa',
+            counterPhone: '+237699112233',
+            status: PharmacyStatusValue.ACTIVE,
+            createdAt: new Date('2026-12-30T20:00:00.000Z'),
+          },
+        ],
+        cities: ['Douala'],
+        neighborhoods: ['Akwa'],
+      })),
       findPharmacyDossierById: vi.fn(async (id: string) =>
         id === '00000000-0000-4000-8000-000000000011'
           ? {
@@ -122,6 +142,98 @@ describe('AdminController', () => {
           ? { kind: 'ok' as const, id: input.pharmacyId, status: input.nextStatus }
           : { kind: 'not-found' as const },
       ),
+      findAdminPharmacyDetailById: vi.fn(async (id: string) =>
+        id === '00000000-0000-4000-8000-000000000011'
+          ? {
+              id,
+              name: "Pharmacie d'Akwa",
+              city: 'Douala',
+              neighborhood: 'Akwa',
+              landmark: 'Rue Joss',
+              counterPhone: '+237699112233',
+              pharmacistName: 'Dr. Jean-Paul Mbarga',
+              onpcNumber: 'ONPC-DLA-0412',
+              status: PharmacyStatusValue.ACTIVE,
+              createdAt: new Date('2024-03-12T10:00:00.000Z'),
+              membersCount: 3,
+              verifiedAt: new Date('2024-03-12T12:00:00.000Z'),
+              suspendedAt: null,
+              suspensionReasonCode: null,
+              suspensionCustomReason: null,
+            }
+          : null,
+      ),
+      updateAdminPharmacySuspension: vi.fn(async (input) =>
+        input.pharmacyId === '00000000-0000-4000-8000-000000000011'
+          ? {
+              kind: 'ok' as const,
+              id: input.pharmacyId,
+              status: input.nextStatus as PharmacyStatusValue,
+            }
+          : { kind: 'not-found' as const },
+      ),
+    };
+
+    const existingMedicine = {
+      id: '00000000-0000-4000-8000-000000000201',
+      brandName: 'Clamoxyl',
+      dci: 'Amoxicilline',
+      dosage: '500 mg',
+      form: 'Gélule',
+      laboratory: 'GSK',
+      packaging: 'Boîte de 12',
+      requiresPrescription: true,
+      isActive: true,
+      createdAt: new Date('2026-12-30T20:00:00.000Z'),
+    };
+
+    const catalogRepository: CatalogRepository = {
+      findMedicines: vi.fn(async () => [existingMedicine]),
+      findMedicineById: vi.fn(async (id) =>
+        id === existingMedicine.id ? existingMedicine : null,
+      ),
+      findPotentialDuplicate: vi.fn(async (input) =>
+        input.brandName.toLowerCase() === 'clamoxyl' &&
+        input.excludeId !== existingMedicine.id
+          ? existingMedicine
+          : null,
+      ),
+      createMedicine: vi.fn(async (input) => ({
+        id: '00000000-0000-4000-8000-000000000202',
+        brandName: input.brandName,
+        dci: input.dci,
+        dosage: input.dosage,
+        form: input.form,
+        laboratory: input.laboratory,
+        packaging: input.packaging,
+        requiresPrescription: input.requiresPrescription,
+        isActive: true,
+        createdAt: new Date('2026-12-31T01:00:00.000Z'),
+      })),
+      updateMedicine: vi.fn(async (input) =>
+        input.id === existingMedicine.id
+          ? {
+              id: input.id,
+              brandName: input.brandName,
+              dci: input.dci,
+              dosage: input.dosage,
+              form: input.form,
+              laboratory: input.laboratory,
+              packaging: input.packaging,
+              requiresPrescription: input.requiresPrescription,
+              isActive: existingMedicine.isActive,
+              createdAt: existingMedicine.createdAt,
+            }
+          : null,
+      ),
+      setMedicineActive: vi.fn(async (input) =>
+        input.id === existingMedicine.id
+          ? {
+              ...existingMedicine,
+              isActive: input.isActive,
+            }
+          : null,
+      ),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -131,6 +243,8 @@ describe('AdminController', () => {
       .useValue(authRepository)
       .overrideProvider(PHARMACIES_REPOSITORY)
       .useValue(pharmaciesRepository)
+      .overrideProvider(CATALOG_REPOSITORY)
+      .useValue(catalogRepository)
       .overrideProvider(OBJECT_STORAGE)
       .useValue({
         createPresignedDownload: vi.fn(
@@ -284,5 +398,152 @@ describe('AdminController', () => {
       .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
       .send({ reasonCode: PharmacyRejectionReasonValue.OTHER })
       .expect(400);
+  });
+
+  it('lists and filters all system pharmacies for ADMIN users', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies')
+      .query({ status: PharmacyStatusValue.ACTIVE, city: 'Douala' })
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+
+    expect(response.body.total).toBe(1);
+    expect(response.body.cities).toEqual(['Douala']);
+    expect(response.body.neighborhoods).toEqual(['Akwa']);
+    expect(response.body.items[0]?.name).toBe("Pharmacie d'Akwa");
+  });
+
+  it('lists and filters central catalog medicines for ADMIN users', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/admin/catalog')
+      .query({ prescription: 'rx', search: 'Clamoxyl' })
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+
+    expect(response.body.total).toBe(1);
+    expect(response.body.items[0]).toMatchObject({
+      brandName: 'Clamoxyl',
+      dci: 'Amoxicilline',
+      dosage: '500 mg',
+      requiresPrescription: true,
+    });
+  });
+
+  it('returns system pharmacy detail, suspends and reactivates it for ADMIN users', async () => {
+    const detailRes = await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/detail')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+
+    expect(detailRes.body).toMatchObject({
+      name: "Pharmacie d'Akwa",
+      onpcNumber: 'ONPC-DLA-0412',
+      membersCount: 3,
+      status: PharmacyStatusValue.ACTIVE,
+    });
+
+    const suspendRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/suspend')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({ reasonCode: PharmacySuspensionReasonValue.EXPIRED_LICENSE })
+      .expect(200);
+    expect(suspendRes.body.status).toBe(PharmacyStatusValue.SUSPENDED);
+
+    const reactivateRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/pharmacies/00000000-0000-4000-8000-000000000011/reactivate')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(reactivateRes.body.status).toBe(PharmacyStatusValue.ACTIVE);
+  });
+
+  it('creates a catalog medicine and detects potential duplicates unless forced', async () => {
+    const createdRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        brandName: 'Doliprane',
+        dci: 'Paracétamol',
+        dosage: '1000 mg',
+        form: 'Comprimé',
+        laboratory: 'Sanofi',
+        packaging: 'Boîte de 8',
+        requiresPrescription: false,
+      })
+      .expect(201);
+    expect(createdRes.body.brandName).toBe('Doliprane');
+
+    const duplicateRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        brandName: 'Clamoxyl',
+        dci: 'Amoxicilline',
+        dosage: '500 mg',
+        form: 'Gélule',
+        laboratory: 'GSK',
+        packaging: 'Boîte de 12',
+        requiresPrescription: true,
+      })
+      .expect(409);
+    expect(duplicateRes.body.code).toBe('CATALOG_DUPLICATE_MEDICINE');
+    expect(duplicateRes.body.details.duplicate.brandName).toBe('Clamoxyl');
+
+    const forcedRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        brandName: 'Clamoxyl',
+        dci: 'Amoxicilline',
+        dosage: '500 mg',
+        form: 'Gélule',
+        laboratory: 'GSK',
+        packaging: 'Boîte de 12',
+        requiresPrescription: true,
+        force: true,
+      })
+      .expect(201);
+    expect(forcedRes.body.brandName).toBe('Clamoxyl');
+  });
+
+  it('retrieves a catalog medicine detail and updates it', async () => {
+    const detailRes = await request(app.getHttpServer())
+      .get('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(detailRes.body.brandName).toBe('Clamoxyl');
+    expect(detailRes.body.isActive).toBe(true);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000999')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(404);
+
+    const updatedRes = await request(app.getHttpServer())
+      .patch('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .send({
+        brandName: 'Clamoxyl',
+        dci: 'Amoxicilline',
+        dosage: '1 g',
+        form: 'Comprimé',
+        laboratory: 'GSK',
+        packaging: 'Boîte de 14',
+        requiresPrescription: true,
+      })
+      .expect(200);
+    expect(updatedRes.body.dosage).toBe('1 g');
+    expect(updatedRes.body.packaging).toBe('Boîte de 14');
+
+    const archivedRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201/archive')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(archivedRes.body.isActive).toBe(false);
+
+    const reactivatedRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201/reactivate')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(reactivatedRes.body.isActive).toBe(true);
   });
 });

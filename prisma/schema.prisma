@@ -170,3 +170,22 @@ model AuditLog {
   @@index([actorId])
   @@map("audit_logs")
 }
+
+model Medicine {
+  id                   String   @id @default(uuid()) @db.Uuid
+  brandName            String
+  dci                  String
+  dosage               String
+  form                 String
+  laboratory           String
+  packaging            String
+  requiresPrescription Boolean  @default(false)
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([brandName])
+  @@index([dci])
+  @@index([requiresPrescription])
+  @@map("medicines")
+}
