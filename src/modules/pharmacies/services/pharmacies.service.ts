@@ -18,10 +18,12 @@ import {
 } from '../../storage/storage.types.js';
 import {
   CreatePharmacyDto,
+  DayOfWeekValue,
   MAX_DOCUMENT_SIZE_BYTES,
   PharmacyDocumentTypeValue,
   ScheduleTypeValue,
 } from '../dto/create-pharmacy.dto.js';
+import type { PharmacyWorkspaceDto } from '../dto/pharmacy-workspace.dto.js';
 import type {
   PharmacyDocumentStatusValue,
   PharmacyStatusValue,
@@ -525,4 +527,113 @@ export class PharmaciesService {
       }
     }
   }
+
+  async getPharmacyWorkspace(
+    pharmacyId: string,
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<PharmacyWorkspaceDto> {
+    const workspace = await this.pharmaciesRepository.findPharmacyWorkspaceById(
+      pharmacyId,
+      userId,
+    );
+
+    if (!workspace) {
+      throw new ForbiddenException({
+        code: 'PHARMACY_ACCESS_DENIED',
+        message: 'Accès refusé à cette officine.',
+        details: {},
+      });
+    }
+
+    const { isOpenNow, todayScheduleLabel } = computeTodayScheduleStatus(
+      workspace.schedules,
+      now,
+    );
+
+    return {
+      pharmacy: workspace.pharmacy,
+      isOpenNow,
+      todayScheduleLabel,
+      kpis: {
+        pendingConfirmationsCount: 0,
+        readyPickupsCount: 0,
+      },
+      modules: {
+        productsCount: 0,
+        lowStockAlertsCount: 0,
+        membersCount: workspace.membersCount,
+      },
+      pendingReservations: [],
+    };
+  }
+}
+
+const WEEKDAY_MAP: Record<string, DayOfWeekValue> = {
+  Monday: DayOfWeekValue.MONDAY,
+  Tuesday: DayOfWeekValue.TUESDAY,
+  Wednesday: DayOfWeekValue.WEDNESDAY,
+  Thursday: DayOfWeekValue.THURSDAY,
+  Friday: DayOfWeekValue.FRIDAY,
+  Saturday: DayOfWeekValue.SATURDAY,
+  Sunday: DayOfWeekValue.SUNDAY,
+};
+
+function toMinutes(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number);
+  return (hours ?? 0) * 60 + (minutes ?? 0);
+}
+
+function computeTodayScheduleStatus(
+  schedules: Array<{
+    type: ScheduleTypeValue;
+    dayOfWeek: DayOfWeekValue;
+    openTime: string;
+    closeTime: string;
+  }>,
+  now: Date,
+): { isOpenNow: boolean; todayScheduleLabel: string | null } {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Douala',
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+
+  const weekdayName =
+    parts.find((part) => part.type === 'weekday')?.value ?? 'Monday';
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value ?? '0');
+  const minute = Number(
+    parts.find((part) => part.type === 'minute')?.value ?? '0',
+  );
+  const currentMinutes = (hour % 24) * 60 + minute;
+  const today = WEEKDAY_MAP[weekdayName] ?? DayOfWeekValue.MONDAY;
+
+  const todayRegular = schedules.filter(
+    (s) => s.type === ScheduleTypeValue.REGULAR && s.dayOfWeek === today,
+  );
+  const todayGuard = schedules.filter(
+    (s) => s.type === ScheduleTypeValue.GUARD && s.dayOfWeek === today,
+  );
+  const activeSlots = [...todayRegular, ...todayGuard];
+
+  const isOpenNow = activeSlots.some((slot) => {
+    const start = toMinutes(slot.openTime);
+    const end = toMinutes(slot.closeTime);
+    if (end > start) {
+      return currentMinutes >= start && currentMinutes < end;
+    }
+    if (end < start) {
+      return currentMinutes >= start || currentMinutes < end;
+    }
+    return true;
+  });
+
+  const primarySlot = todayRegular[0] ?? todayGuard[0] ?? null;
+  const todayScheduleLabel = primarySlot
+    ? `${primarySlot.openTime}–${primarySlot.closeTime}`
+    : null;
+
+  return { isOpenNow, todayScheduleLabel };
 }

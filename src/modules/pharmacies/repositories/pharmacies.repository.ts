@@ -143,9 +143,34 @@ export interface AdminPharmacyDetailRecord {
   suspensionCustomReason: string | null;
 }
 
+export interface PharmacyMembershipRecord {
+  pharmacyId: string;
+  pharmacyStatus: PharmacyStatusValue;
+  role: PharmacyRoleValue;
+}
+
+export interface PharmacyWorkspaceRecord {
+  pharmacy: UserPharmacySummary;
+  schedules: Array<{
+    type: ScheduleTypeValue;
+    dayOfWeek: DayOfWeekValue;
+    openTime: string;
+    closeTime: string;
+  }>;
+  membersCount: number;
+}
+
 export interface PharmaciesRepository {
   createPharmacy(input: CreatePharmacyInput): Promise<CreatedPharmacyRecord>;
   findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]>;
+  findPharmacyMembership(
+    pharmacyId: string,
+    userId: string,
+  ): Promise<PharmacyMembershipRecord | null>;
+  findPharmacyWorkspaceById(
+    pharmacyId: string,
+    userId: string,
+  ): Promise<PharmacyWorkspaceRecord | null>;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
   findAdminPharmacies(
@@ -579,5 +604,69 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
         status: input.nextStatus as PharmacyStatusValue,
       };
     });
+  }
+
+  async findPharmacyMembership(
+    pharmacyId: string,
+    userId: string,
+  ): Promise<PharmacyMembershipRecord | null> {
+    const member = await this.prisma.db.orm.public.PharmacyMember.where({
+      pharmacyId,
+      userId,
+    })
+      .include('pharmacy')
+      .first();
+
+    if (!member) {
+      return null;
+    }
+
+    return {
+      pharmacyId: member.pharmacy.id,
+      pharmacyStatus: member.pharmacy.status as PharmacyStatusValue,
+      role: member.role as PharmacyRoleValue,
+    };
+  }
+
+  async findPharmacyWorkspaceById(
+    pharmacyId: string,
+    userId: string,
+  ): Promise<PharmacyWorkspaceRecord | null> {
+    const [member, schedules, membersAgg] = await Promise.all([
+      this.prisma.db.orm.public.PharmacyMember.where({
+        pharmacyId,
+        userId,
+      })
+        .include('pharmacy')
+        .first(),
+      this.prisma.db.orm.public.PharmacySchedule.where({
+        pharmacyId,
+      }).all(),
+      this.prisma.db.orm.public.PharmacyMember.where({
+        pharmacyId,
+      }).aggregate((agg) => ({ count: agg.count() })),
+    ]);
+
+    if (!member) {
+      return null;
+    }
+
+    return {
+      pharmacy: {
+        id: member.pharmacy.id,
+        name: member.pharmacy.name,
+        city: member.pharmacy.city,
+        neighborhood: member.pharmacy.neighborhood,
+        status: member.pharmacy.status as PharmacyStatusValue,
+        role: member.role as PharmacyRoleValue,
+      },
+      schedules: schedules.map((s) => ({
+        type: s.type as ScheduleTypeValue,
+        dayOfWeek: s.dayOfWeek as DayOfWeekValue,
+        openTime: s.openTime,
+        closeTime: s.closeTime,
+      })),
+      membersCount: membersAgg.count,
+    };
   }
 }

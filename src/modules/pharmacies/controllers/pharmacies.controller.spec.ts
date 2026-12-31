@@ -141,6 +141,8 @@ describe('PharmaciesController', () => {
 
     pharmaciesRepository = {
       findPharmaciesByUserId: vi.fn(async () => []),
+      findPharmacyMembership: vi.fn(async () => null),
+      findPharmacyWorkspaceById: vi.fn(async () => null),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
@@ -347,5 +349,99 @@ describe('PharmaciesController', () => {
       .expect(409);
 
     expect(response.body.code).toBe('PHARMACY_ONPC_NUMBER_EXISTS');
+  });
+
+  describe('GET /api/v1/pharmacies/:pharmacyId/workspace', () => {
+    const PHARMACY_ID = '00000000-0000-4000-8000-000000000010';
+
+    it('returns 401 when unauthenticated', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/workspace`)
+        .expect(401);
+    });
+
+    it('returns 400 when pharmacyId is not a valid UUID', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/pharmacies/not-a-uuid/workspace')
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(400);
+
+      expect(response.body.code).toBe('PHARMACY_ID_INVALID');
+    });
+
+    it('returns 403 when user is not a member of the pharmacy', async () => {
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/workspace`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(403);
+
+      expect(response.body.code).toBe('PHARMACY_ACCESS_DENIED');
+    });
+
+    it('returns 403 when pharmacy is not ACTIVE', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.PENDING_VERIFICATION,
+        role: PharmacyRoleValue.OWNER,
+      }));
+
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/workspace`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(403);
+
+      expect(response.body.code).toBe('PHARMACY_NOT_ACTIVE');
+    });
+
+    it('returns 200 with workspace summary for an active pharmacy member', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.OWNER,
+      }));
+      pharmaciesRepository.findPharmacyWorkspaceById = vi.fn(async () => ({
+        pharmacy: {
+          id: PHARMACY_ID,
+          name: "Pharmacie d'Akwa",
+          city: 'Douala',
+          neighborhood: 'Akwa',
+          status: PharmacyStatusValue.ACTIVE,
+          role: PharmacyRoleValue.OWNER,
+        },
+        schedules: [
+          {
+            type: ScheduleTypeValue.REGULAR,
+            dayOfWeek: DayOfWeekValue.MONDAY,
+            openTime: '08:00',
+            closeTime: '20:00',
+          },
+        ],
+        membersCount: 3,
+      }));
+
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/workspace`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+
+      expect(response.body.pharmacy).toEqual({
+        id: PHARMACY_ID,
+        name: "Pharmacie d'Akwa",
+        city: 'Douala',
+        neighborhood: 'Akwa',
+        status: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.OWNER,
+      });
+      expect(response.body.modules).toEqual({
+        productsCount: 0,
+        lowStockAlertsCount: 0,
+        membersCount: 3,
+      });
+      expect(response.body.kpis).toEqual({
+        pendingConfirmationsCount: 0,
+        readyPickupsCount: 0,
+      });
+      expect(response.body.pendingReservations).toEqual([]);
+    });
   });
 });

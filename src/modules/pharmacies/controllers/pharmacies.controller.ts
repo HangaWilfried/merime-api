@@ -3,8 +3,10 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Query,
   Req,
@@ -18,6 +20,7 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiParam,
   ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -29,10 +32,15 @@ import {
   type AuthenticatedRequest,
 } from '../../auth/auth-session.guard.js';
 import { CreatePharmacyDto } from '../dto/create-pharmacy.dto.js';
+import { PharmacyWorkspaceDto } from '../dto/pharmacy-workspace.dto.js';
 import {
   PresignedPharmacyDocumentDto,
   PresignPharmacyDocumentDto,
 } from '../dto/presign-pharmacy-document.dto.js';
+import {
+  PharmacyAccessGuard,
+  type PharmacyRequest,
+} from '../guards/pharmacy-access.guard.js';
 import { PharmaciesService } from '../services/pharmacies.service.js';
 
 @ApiTags('Pharmacies')
@@ -126,6 +134,29 @@ export class PharmaciesController {
     return this.pharmaciesService.createPharmacy(
       request.authenticatedUser.id,
       payload,
+    );
+  }
+
+  @Get(':pharmacyId/workspace')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: "Récupérer le tableau de bord de l'espace pharmacie",
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyWorkspaceDto })
+  @ApiBadRequestResponse({ description: "Identifiant d'officine invalide" })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({
+    description: "Accès refusé à cette officine ou officine non active",
+  })
+  getPharmacyWorkspace(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+  ): Promise<PharmacyWorkspaceDto> {
+    return this.pharmaciesService.getPharmacyWorkspace(
+      pharmacyId,
+      request.authenticatedUser.id,
     );
   }
 }

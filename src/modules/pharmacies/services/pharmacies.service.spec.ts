@@ -88,6 +88,8 @@ describe('PharmaciesService', () => {
     capturedInput = null;
     repository = {
       findPharmaciesByUserId: vi.fn(async () => []),
+      findPharmacyMembership: vi.fn(async () => null),
+      findPharmacyWorkspaceById: vi.fn(async () => null),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
