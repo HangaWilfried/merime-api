@@ -12,6 +12,10 @@
       "model": "AuthSession",
       "namespace": "public"
     },
+    "medicines": {
+      "model": "Medicine",
+      "namespace": "public"
+    },
     "pharmacies": {
       "model": "Pharmacy",
       "namespace": "public"
@@ -220,6 +224,133 @@
               },
               "namespaceId": "public",
               "table": "auth_sessions"
+            }
+          },
+          "Medicine": {
+            "fields": {
+              "brandName": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "dci": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "dosage": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "form": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "isActive": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "laboratory": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "packaging": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "requiresPrescription": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "fields": {
+                "brandName": {
+                  "column": "brandName"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "dci": {
+                  "column": "dci"
+                },
+                "dosage": {
+                  "column": "dosage"
+                },
+                "form": {
+                  "column": "form"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "isActive": {
+                  "column": "isActive"
+                },
+                "laboratory": {
+                  "column": "laboratory"
+                },
+                "packaging": {
+                  "column": "packaging"
+                },
+                "requiresPrescription": {
+                  "column": "requiresPrescription"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "medicines"
             }
           },
           "Pharmacy": {
@@ -1192,6 +1323,113 @@
               },
               "uniques": []
             },
+            "medicines": {
+              "columns": {
+                "brandName": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "dci": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "dosage": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "form": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "isActive": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "laboratory": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "packaging": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "requiresPrescription": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [
+                {
+                  "columns": [
+                    "brandName"
+                  ],
+                  "name": "medicines_brandName_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "dci"
+                  ],
+                  "name": "medicines_dci_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "requiresPrescription"
+                  ],
+                  "name": "medicines_requiresPrescription_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "pharmacies": {
               "columns": {
                 "city": {
@@ -1823,10 +2061,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "909af2b3553070d4864ef70b043e9977067119db04092dc182682810ec0f0109"
+    "storageHash": "cadf7e46e2a276f980ebbb51478ea13b81df1a4bcdcf5d35ca56448c807da7c2"
   },
   "execution": {
-    "executionHash": "a13a365ba025dcd5a5615f104a2086b479416d25fccd688c7161d047773d2c9e",
+    "executionHash": "af71fb71796b44293e7ee96d90b8e428db6e8629142d628ebe7b984aa67297b1",
     "mutations": {
       "defaults": [
         {
@@ -1876,6 +2114,52 @@
           "ref": {
             "entry": "auth_sessions",
             "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "medicines",
+            "field": "createdAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "medicines",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "medicines",
+            "field": "updatedAt",
             "namespace": "public"
           }
         },
