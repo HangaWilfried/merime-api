@@ -217,6 +217,42 @@ export class AdminController {
     );
   }
 
+  @Post('catalog/:id/archive')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Archiver un médicament du catalogue central' })
+  @ApiOkResponse({ type: AdminCatalogItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Médicament introuvable' })
+  archiveCatalogMedicine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<AdminCatalogItemDto> {
+    return this.adminService.setCatalogMedicineActive(
+      id,
+      request.authenticatedUser.id,
+      false,
+    );
+  }
+
+  @Post('catalog/:id/reactivate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Réactiver un médicament archivé du catalogue central' })
+  @ApiOkResponse({ type: AdminCatalogItemDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  @ApiNotFoundResponse({ description: 'Médicament introuvable' })
+  reactivateCatalogMedicine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Req() request: AuthenticatedRequest,
+  ): Promise<AdminCatalogItemDto> {
+    return this.adminService.setCatalogMedicineActive(
+      id,
+      request.authenticatedUser.id,
+      true,
+    );
+  }
+
   @Get('pharmacies/:id/detail')
   @ApiOperation({ summary: "Consulter la fiche d'une pharmacie du système" })
   @ApiOkResponse({ type: AdminPharmacyDetailDto })

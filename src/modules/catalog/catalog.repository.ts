@@ -46,6 +46,11 @@ export interface CatalogRepository {
   }): Promise<MedicineRecord | null>;
   createMedicine(input: CreateMedicineInput): Promise<MedicineRecord>;
   updateMedicine(input: UpdateMedicineInput): Promise<MedicineRecord | null>;
+  setMedicineActive(input: {
+    id: string;
+    adminUserId: string;
+    isActive: boolean;
+  }): Promise<MedicineRecord | null>;
 }
 
 export const CATALOG_REPOSITORY = Symbol('CATALOG_REPOSITORY');
@@ -230,6 +235,48 @@ export class PrismaCatalogRepository implements CatalogRepository {
         metadata: {
           brandName: updated.brandName,
           dci: updated.dci,
+          isActive: updated.isActive,
+        },
+      });
+
+      return {
+        id: updated.id,
+        brandName: updated.brandName,
+        dci: updated.dci,
+        dosage: updated.dosage,
+        form: updated.form,
+        laboratory: updated.laboratory,
+        packaging: updated.packaging,
+        requiresPrescription: updated.requiresPrescription,
+        isActive: updated.isActive,
+        createdAt: updated.createdAt,
+      };
+    });
+  }
+
+  async setMedicineActive(input: {
+    id: string;
+    adminUserId: string;
+    isActive: boolean;
+  }): Promise<MedicineRecord | null> {
+    return this.prisma.db.transaction(async (tx) => {
+      const updated = await tx.orm.public.Medicine.where({
+        id: input.id,
+      }).updateFirst({
+        isActive: input.isActive,
+      });
+
+      if (!updated) {
+        return null;
+      }
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.adminUserId,
+        action: input.isActive ? 'MEDICINE_REACTIVATED' : 'MEDICINE_ARCHIVED',
+        entityType: 'Medicine',
+        entityId: updated.id,
+        metadata: {
+          brandName: updated.brandName,
           isActive: updated.isActive,
         },
       });

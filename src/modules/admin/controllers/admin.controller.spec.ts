@@ -226,6 +226,14 @@ describe('AdminController', () => {
             }
           : null,
       ),
+      setMedicineActive: vi.fn(async (input) =>
+        input.id === existingMedicine.id
+          ? {
+              ...existingMedicine,
+              isActive: input.isActive,
+            }
+          : null,
+      ),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -525,5 +533,17 @@ describe('AdminController', () => {
       .expect(200);
     expect(updatedRes.body.dosage).toBe('1 g');
     expect(updatedRes.body.packaging).toBe('Boîte de 14');
+
+    const archivedRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201/archive')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(archivedRes.body.isActive).toBe(false);
+
+    const reactivatedRes = await request(app.getHttpServer())
+      .post('/api/v1/admin/catalog/00000000-0000-4000-8000-000000000201/reactivate')
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+    expect(reactivatedRes.body.isActive).toBe(true);
   });
 });

@@ -242,6 +242,31 @@ export class AdminService {
     };
   }
 
+  async setCatalogMedicineActive(
+    id: string,
+    adminUserId: string,
+    isActive: boolean,
+  ): Promise<AdminCatalogItemDto> {
+    const medicine = await this.catalogService.setMedicineActive({
+      id,
+      adminUserId,
+      isActive,
+    });
+
+    return {
+      id: medicine.id,
+      brandName: medicine.brandName,
+      dci: medicine.dci,
+      dosage: medicine.dosage,
+      form: medicine.form,
+      laboratory: medicine.laboratory,
+      packaging: medicine.packaging,
+      requiresPrescription: medicine.requiresPrescription,
+      isActive: medicine.isActive,
+      createdAt: medicine.createdAt.toISOString(),
+    };
+  }
+
   async getAdminPharmacyDetail(id: string): Promise<AdminPharmacyDetailDto> {
     const detail = await this.pharmaciesService.getAdminPharmacyDetail(id);
 

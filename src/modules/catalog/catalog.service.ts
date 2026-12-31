@@ -67,6 +67,21 @@ export class CatalogService {
     return updated;
   }
 
+  async setMedicineActive(input: {
+    id: string;
+    adminUserId: string;
+    isActive: boolean;
+  }): Promise<MedicineRecord> {
+    const updated = await this.catalogRepository.setMedicineActive(input);
+    if (!updated) {
+      throw new NotFoundException({
+        code: 'CATALOG_MEDICINE_NOT_FOUND',
+        message: 'Médicament introuvable dans le catalogue central.',
+      });
+    }
+    return updated;
+  }
+
   private async assertNoPotentialDuplicate(input: {
     brandName: string;
     dci: string;
