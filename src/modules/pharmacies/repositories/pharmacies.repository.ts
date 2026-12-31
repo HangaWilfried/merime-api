@@ -160,6 +160,27 @@ export interface PharmacyWorkspaceRecord {
   membersCount: number;
 }
 
+export interface PharmacyDossierViewRecord {
+  id: string;
+  name: string;
+  city: string;
+  neighborhood: string;
+  pharmacistName: string;
+  onpcNumber: string;
+  status: PharmacyStatusValue;
+  createdAt: Date;
+  verifiedAt: Date | null;
+  actionRequiredMessage: string | null;
+  documents: Array<{
+    id: string;
+    type: PharmacyDocumentTypeValue;
+    fileName: string;
+    mimeType: string;
+    sizeBytes: number;
+    status: PharmacyDocumentStatusValue;
+  }>;
+}
+
 export interface PharmaciesRepository {
   createPharmacy(input: CreatePharmacyInput): Promise<CreatedPharmacyRecord>;
   findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]>;
@@ -171,6 +192,14 @@ export interface PharmaciesRepository {
     pharmacyId: string,
     userId: string,
   ): Promise<PharmacyWorkspaceRecord | null>;
+  findPharmacyDossierViewById(
+    pharmacyId: string,
+  ): Promise<PharmacyDossierViewRecord | null>;
+  upsertPharmacyDocument(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    document: CreatePharmacyDocumentInput;
+  }): Promise<PharmacyDossierViewRecord | null>;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
   findAdminPharmacies(
@@ -668,5 +697,127 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       })),
       membersCount: membersAgg.count,
     };
+  }
+
+  async findPharmacyDossierViewById(
+    pharmacyId: string,
+  ): Promise<PharmacyDossierViewRecord | null> {
+    const [pharmacy, documents, auditLogs] = await Promise.all([
+      this.prisma.db.orm.public.Pharmacy.where({ id: pharmacyId }).first(),
+      this.prisma.db.orm.public.PharmacyDocument.where({ pharmacyId }).all(),
+      this.prisma.db.orm.public.AuditLog.where({
+        entityType: 'Pharmacy',
+        entityId: pharmacyId,
+      })
+        .orderBy((a) => a.createdAt.desc())
+        .all(),
+    ]);
+
+    if (!pharmacy) {
+      return null;
+    }
+
+    const approvedLog = auditLogs.find((a) => a.action === 'PHARMACY_APPROVED');
+    const actionLog =
+      pharmacy.status === 'ACTION_REQUIRED' || pharmacy.status === 'REJECTED'
+        ? auditLogs.find(
+            (a) =>
+              a.action === 'PHARMACY_PHOTO_REQUESTED' ||
+              a.action === 'PHARMACY_REJECTED',
+          )
+        : undefined;
+    const actionMeta =
+      actionLog?.metadata &&
+      typeof actionLog.metadata === 'object' &&
+      !Array.isArray(actionLog.metadata)
+        ? (actionLog.metadata as Record<string, unknown>)
+        : null;
+    const actionRequiredMessage =
+      typeof actionMeta?.reason === 'string'
+        ? actionMeta.reason
+        : typeof actionMeta?.message === 'string'
+          ? actionMeta.message
+          : null;
+
+    return {
+      id: pharmacy.id,
+      name: pharmacy.name,
+      city: pharmacy.city,
+      neighborhood: pharmacy.neighborhood,
+      pharmacistName: pharmacy.pharmacistName,
+      onpcNumber: pharmacy.onpcNumber,
+      status: pharmacy.status as PharmacyStatusValue,
+      createdAt: pharmacy.createdAt,
+      verifiedAt: approvedLog?.createdAt ?? null,
+      actionRequiredMessage,
+      documents: documents.map((doc) => ({
+        id: doc.id,
+        type: doc.type as PharmacyDocumentTypeValue,
+        fileName: doc.fileName,
+        mimeType: doc.mimeType,
+        sizeBytes: doc.sizeBytes,
+        status: doc.status as PharmacyDocumentStatusValue,
+      })),
+    };
+  }
+
+  async upsertPharmacyDocument(input: {
+    pharmacyId: string;
+    actorUserId: string;
+    document: CreatePharmacyDocumentInput;
+  }): Promise<PharmacyDossierViewRecord | null> {
+    await this.prisma.db.transaction(async (tx) => {
+      const pharmacy = await tx.orm.public.Pharmacy.where({
+        id: input.pharmacyId,
+      }).first();
+
+      if (!pharmacy) {
+        return;
+      }
+
+      const existing = await tx.orm.public.PharmacyDocument.where({
+        pharmacyId: input.pharmacyId,
+        type: input.document.type,
+      }).first();
+
+      if (existing) {
+        await tx.orm.public.PharmacyDocument.where({ id: existing.id }).updateFirst({
+          fileName: input.document.fileName,
+          mimeType: input.document.mimeType,
+          sizeBytes: input.document.sizeBytes,
+          storageKey: input.document.storageKey,
+          status: 'PENDING',
+        });
+      } else {
+        await tx.orm.public.PharmacyDocument.create({
+          pharmacyId: input.pharmacyId,
+          type: input.document.type,
+          fileName: input.document.fileName,
+          mimeType: input.document.mimeType,
+          sizeBytes: input.document.sizeBytes,
+          storageKey: input.document.storageKey,
+          status: 'PENDING',
+        });
+      }
+
+      if (pharmacy.status === 'ACTION_REQUIRED') {
+        await tx.orm.public.Pharmacy.where({ id: input.pharmacyId }).updateFirst({
+          status: 'PENDING_VERIFICATION',
+        });
+      }
+
+      await tx.orm.public.AuditLog.create({
+        actorId: input.actorUserId,
+        action: 'PHARMACY_DOCUMENT_UPDATED',
+        entityType: 'Pharmacy',
+        entityId: input.pharmacyId,
+        metadata: {
+          type: input.document.type,
+          fileName: input.document.fileName,
+        },
+      });
+    });
+
+    return this.findPharmacyDossierViewById(input.pharmacyId);
   }
 }

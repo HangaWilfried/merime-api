@@ -143,6 +143,8 @@ describe('PharmaciesController', () => {
       findPharmaciesByUserId: vi.fn(async () => []),
       findPharmacyMembership: vi.fn(async () => null),
       findPharmacyWorkspaceById: vi.fn(async () => null),
+      findPharmacyDossierViewById: vi.fn(async () => null),
+      upsertPharmacyDocument: vi.fn(async () => null),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 0,
         activeCount: 0,
@@ -442,6 +444,122 @@ describe('PharmaciesController', () => {
         readyPickupsCount: 0,
       });
       expect(response.body.pendingReservations).toEqual([]);
+    });
+  });
+
+  describe('Pharmacy dossier & document update', () => {
+    const PHARMACY_ID = '00000000-0000-4000-8000-000000000010';
+
+    it('returns 200 for GET /dossier even when pharmacy is PENDING_VERIFICATION or ACTION_REQUIRED', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTION_REQUIRED,
+        role: PharmacyRoleValue.OWNER,
+      }));
+      pharmaciesRepository.findPharmacyDossierViewById = vi.fn(async () => ({
+        id: PHARMACY_ID,
+        name: "Pharmacie d'Akwa",
+        city: 'Douala',
+        neighborhood: 'Akwa',
+        pharmacistName: 'Dr. Jean-Paul Mbarga',
+        onpcNumber: 'ONPC-2024-0842',
+        status: PharmacyStatusValue.ACTION_REQUIRED,
+        createdAt: new Date('2026-12-30T10:00:00.000Z'),
+        verifiedAt: null,
+        actionRequiredMessage: 'Merci de renvoyer une photo plus nette.',
+        documents: [
+          {
+            id: '00000000-0000-4000-8000-000000000020',
+            type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+            fileName: 'autorisation-exercice.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 1200000,
+            status: PharmacyDocumentStatusValue.REJECTED,
+          },
+        ],
+      }));
+
+      const response = await request(app.getHttpServer())
+        .get(`/api/v1/pharmacies/${PHARMACY_ID}/dossier`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .expect(200);
+
+      expect(response.body.status).toBe(PharmacyStatusValue.ACTION_REQUIRED);
+      expect(response.body.actionRequiredMessage).toBe(
+        'Merci de renvoyer une photo plus nette.',
+      );
+      expect(response.body.documents).toHaveLength(1);
+    });
+
+    it('forbids STAFF from updating a dossier document with 403', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTIVE,
+        role: PharmacyRoleValue.STAFF,
+      }));
+
+      const response = await request(app.getHttpServer())
+        .put(`/api/v1/pharmacies/${PHARMACY_ID}/dossier/documents`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({
+          type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+          fileName: 'autorisation-exercice.pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: 1200000,
+          storageKey: `pharmacies/onboarding/${OWNER_ID}/autorisation-exercice.pdf`,
+        })
+        .expect(403);
+
+      expect(response.body.code).toBe('PHARMACY_ROLE_FORBIDDEN');
+    });
+
+    it('updates a document for OWNER and returns updated dossier', async () => {
+      pharmaciesRepository.findPharmacyMembership = vi.fn(async () => ({
+        pharmacyId: PHARMACY_ID,
+        pharmacyStatus: PharmacyStatusValue.ACTION_REQUIRED,
+        role: PharmacyRoleValue.OWNER,
+      }));
+      pharmaciesRepository.upsertPharmacyDocument = vi.fn(async () => ({
+        id: PHARMACY_ID,
+        name: "Pharmacie d'Akwa",
+        city: 'Douala',
+        neighborhood: 'Akwa',
+        pharmacistName: 'Dr. Jean-Paul Mbarga',
+        onpcNumber: 'ONPC-2024-0842',
+        status: PharmacyStatusValue.PENDING_VERIFICATION,
+        createdAt: new Date('2026-12-30T10:00:00.000Z'),
+        verifiedAt: null,
+        actionRequiredMessage: null,
+        documents: [
+          {
+            id: '00000000-0000-4000-8000-000000000020',
+            type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+            fileName: 'autorisation-exercice.pdf',
+            mimeType: 'application/pdf',
+            sizeBytes: 1200000,
+            status: PharmacyDocumentStatusValue.PENDING,
+          },
+        ],
+      }));
+
+      const response = await request(app.getHttpServer())
+        .put(`/api/v1/pharmacies/${PHARMACY_ID}/dossier/documents`)
+        .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+        .send({
+          type: PharmacyDocumentTypeValue.EXERCISE_AUTHORIZATION,
+          fileName: 'autorisation-exercice.pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: 1200000,
+          storageKey: `pharmacies/onboarding/${OWNER_ID}/autorisation-exercice.pdf`,
+        })
+        .expect(200);
+
+      expect(response.body.status).toBe(
+        PharmacyStatusValue.PENDING_VERIFICATION,
+      );
+      expect(response.body.documents[0].status).toBe(
+        PharmacyDocumentStatusValue.PENDING,
+      );
     });
   });
 });

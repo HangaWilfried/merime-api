@@ -8,6 +8,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -31,14 +32,21 @@ import {
   AuthSessionGuard,
   type AuthenticatedRequest,
 } from '../../auth/auth-session.guard.js';
-import { CreatePharmacyDto } from '../dto/create-pharmacy.dto.js';
+import {
+  CreatePharmacyDocumentDto,
+  CreatePharmacyDto,
+} from '../dto/create-pharmacy.dto.js';
+import { PharmacyDossierViewDto } from '../dto/pharmacy-dossier-view.dto.js';
+import { PharmacyRoleValue } from '../dto/pharmacy-response.dto.js';
 import { PharmacyWorkspaceDto } from '../dto/pharmacy-workspace.dto.js';
 import {
   PresignedPharmacyDocumentDto,
   PresignPharmacyDocumentDto,
 } from '../dto/presign-pharmacy-document.dto.js';
 import {
+  AllowInactivePharmacy,
   PharmacyAccessGuard,
+  RequirePharmacyRoles,
   type PharmacyRequest,
 } from '../guards/pharmacy-access.guard.js';
 import { PharmaciesService } from '../services/pharmacies.service.js';
@@ -157,6 +165,55 @@ export class PharmaciesController {
     return this.pharmaciesService.getPharmacyWorkspace(
       pharmacyId,
       request.authenticatedUser.id,
+    );
+  }
+
+  @Get(':pharmacyId/dossier')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @AllowInactivePharmacy()
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: "Consulter le dossier et les pièces d'agrément de l'officine",
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyDossierViewDto })
+  @ApiBadRequestResponse({ description: "Identifiant d'officine invalide" })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès refusé à cette officine' })
+  getPharmacyDossier(
+    @Param('pharmacyId') pharmacyId: string,
+  ): Promise<PharmacyDossierViewDto> {
+    return this.pharmaciesService.getPharmacyDossierView(pharmacyId);
+  }
+
+  @Put(':pharmacyId/dossier/documents')
+  @UseGuards(AuthSessionGuard, PharmacyAccessGuard)
+  @AllowInactivePharmacy()
+  @RequirePharmacyRoles(PharmacyRoleValue.OWNER, PharmacyRoleValue.PHARMACIST)
+  @ApiCookieAuth('sessionCookie')
+  @ApiOperation({
+    summary: "Mettre à jour ou ajouter une pièce justificative de l'officine",
+  })
+  @ApiParam({ name: 'pharmacyId', format: 'uuid' })
+  @ApiOkResponse({ type: PharmacyDossierViewDto })
+  @ApiBadRequestResponse({ description: 'Métadonnées du document invalides' })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({
+    description:
+      "Accès refusé à cette officine, rôle insuffisant ou clé S3 non autorisée",
+  })
+  @ApiUnprocessableEntityResponse({
+    description: 'Fichier S3 absent, taille ou contenu binaire invalide',
+  })
+  updatePharmacyDocument(
+    @Req() request: PharmacyRequest,
+    @Param('pharmacyId') pharmacyId: string,
+    @Body() payload: CreatePharmacyDocumentDto,
+  ): Promise<PharmacyDossierViewDto> {
+    return this.pharmaciesService.updatePharmacyDocument(
+      pharmacyId,
+      request.authenticatedUser.id,
+      payload,
     );
   }
 }

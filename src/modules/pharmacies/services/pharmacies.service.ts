@@ -17,12 +17,14 @@ import {
   type ObjectStorage,
 } from '../../storage/storage.types.js';
 import {
+  CreatePharmacyDocumentDto,
   CreatePharmacyDto,
   DayOfWeekValue,
   MAX_DOCUMENT_SIZE_BYTES,
   PharmacyDocumentTypeValue,
   ScheduleTypeValue,
 } from '../dto/create-pharmacy.dto.js';
+import type { PharmacyDossierViewDto } from '../dto/pharmacy-dossier-view.dto.js';
 import type { PharmacyWorkspaceDto } from '../dto/pharmacy-workspace.dto.js';
 import type {
   PharmacyDocumentStatusValue,
@@ -565,6 +567,61 @@ export class PharmaciesService {
         membersCount: workspace.membersCount,
       },
       pendingReservations: [],
+    };
+  }
+
+  async getPharmacyDossierView(
+    pharmacyId: string,
+  ): Promise<PharmacyDossierViewDto> {
+    const dossier =
+      await this.pharmaciesRepository.findPharmacyDossierViewById(pharmacyId);
+
+    if (!dossier) {
+      throw new NotFoundException({
+        code: 'PHARMACY_NOT_FOUND',
+        message: 'Pharmacie introuvable.',
+        details: {},
+      });
+    }
+
+    return {
+      ...dossier,
+      createdAt: dossier.createdAt.toISOString(),
+      verifiedAt: dossier.verifiedAt ? dossier.verifiedAt.toISOString() : null,
+    };
+  }
+
+  async updatePharmacyDocument(
+    pharmacyId: string,
+    userId: string,
+    payload: CreatePharmacyDocumentDto,
+  ): Promise<PharmacyDossierViewDto> {
+    await this.verifyUploadedDocuments(userId, [payload]);
+
+    const updated = await this.pharmaciesRepository.upsertPharmacyDocument({
+      pharmacyId,
+      actorUserId: userId,
+      document: {
+        type: payload.type,
+        fileName: payload.fileName,
+        mimeType: payload.mimeType,
+        sizeBytes: payload.sizeBytes,
+        storageKey: payload.storageKey,
+      },
+    });
+
+    if (!updated) {
+      throw new NotFoundException({
+        code: 'PHARMACY_NOT_FOUND',
+        message: 'Pharmacie introuvable.',
+        details: {},
+      });
+    }
+
+    return {
+      ...updated,
+      createdAt: updated.createdAt.toISOString(),
+      verifiedAt: updated.verifiedAt ? updated.verifiedAt.toISOString() : null,
     };
   }
 }

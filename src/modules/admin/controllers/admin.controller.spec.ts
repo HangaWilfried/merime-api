@@ -60,6 +60,8 @@ describe('AdminController', () => {
       findPharmaciesByUserId: vi.fn(async () => []),
       findPharmacyMembership: vi.fn(async () => null),
       findPharmacyWorkspaceById: vi.fn(async () => null),
+      findPharmacyDossierViewById: vi.fn(async () => null),
+      upsertPharmacyDocument: vi.fn(async () => null),
       findAdminPharmacyStats: vi.fn(async () => ({
         pendingCount: 3,
         activeCount: 142,
