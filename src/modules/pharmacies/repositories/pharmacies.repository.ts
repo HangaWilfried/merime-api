@@ -112,11 +112,27 @@ export interface AdminPharmacyStats {
   }>;
 }
 
+export interface AdminPharmaciesFilter {
+  search?: string;
+  status?: PharmacyStatusValue;
+  city?: string;
+  neighborhood?: string;
+}
+
+export interface AdminPharmaciesResult {
+  items: PendingPharmacySummary[];
+  cities: string[];
+  neighborhoods: string[];
+}
+
 export interface PharmaciesRepository {
   createPharmacy(input: CreatePharmacyInput): Promise<CreatedPharmacyRecord>;
   findPharmaciesByUserId(userId: string): Promise<UserPharmacySummary[]>;
   findAdminPharmacyStats(): Promise<AdminPharmacyStats>;
   findPendingPharmacies(): Promise<PendingPharmacySummary[]>;
+  findAdminPharmacies(
+    filter: AdminPharmaciesFilter,
+  ): Promise<AdminPharmaciesResult>;
   findPharmacyDossierById(id: string): Promise<PharmacyDossierRecord | null>;
   updatePharmacyVerificationStatus(
     input: UpdatePharmacyVerificationInput,
@@ -290,6 +306,61 @@ export class PrismaPharmaciesRepository implements PharmaciesRepository {
       status: pharmacy.status as PharmacyStatusValue,
       createdAt: pharmacy.createdAt,
     }));
+  }
+
+  async findAdminPharmacies(
+    filter: AdminPharmaciesFilter,
+  ): Promise<AdminPharmaciesResult> {
+    const allPharmacies = await this.prisma.db.orm.public.Pharmacy.where((p) =>
+      p.status.in(['ACTIVE', 'SUSPENDED']),
+    )
+      .orderBy((p) => p.createdAt.desc())
+      .all();
+
+    const cities = Array.from(new Set(allPharmacies.map((p) => p.city))).sort();
+    const neighborhoods = Array.from(
+      new Set(
+        allPharmacies
+          .filter((p) => !filter.city || p.city === filter.city)
+          .map((p) => p.neighborhood),
+      ),
+    ).sort();
+
+    const normalizedSearch = filter.search?.trim().toLowerCase() ?? '';
+
+    const filtered = allPharmacies.filter((pharmacy) => {
+      if (filter.status && pharmacy.status !== filter.status) {
+        return false;
+      }
+      if (filter.city && pharmacy.city !== filter.city) {
+        return false;
+      }
+      if (filter.neighborhood && pharmacy.neighborhood !== filter.neighborhood) {
+        return false;
+      }
+      if (normalizedSearch.length > 0) {
+        const haystack =
+          `${pharmacy.name} ${pharmacy.city} ${pharmacy.neighborhood} ${pharmacy.counterPhone}`.toLowerCase();
+        if (!haystack.includes(normalizedSearch)) {
+          return false;
+        }
+      }
+      return true;
+    });
+
+    return {
+      items: filtered.map((pharmacy) => ({
+        id: pharmacy.id,
+        name: pharmacy.name,
+        city: pharmacy.city,
+        neighborhood: pharmacy.neighborhood,
+        counterPhone: pharmacy.counterPhone,
+        status: pharmacy.status as PharmacyStatusValue,
+        createdAt: pharmacy.createdAt,
+      })),
+      cities,
+      neighborhoods,
+    };
   }
 
   async findPharmacyDossierById(

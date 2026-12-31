@@ -148,6 +148,11 @@ describe('PharmaciesController', () => {
         recentPending: [],
       })),
       findPendingPharmacies: vi.fn(async () => []),
+      findAdminPharmacies: vi.fn(async () => ({
+        items: [],
+        cities: [],
+        neighborhoods: [],
+      })),
       findPharmacyDossierById: vi.fn(async () => null),
       updatePharmacyVerificationStatus: vi.fn(async () => ({
         kind: 'not-found' as const,

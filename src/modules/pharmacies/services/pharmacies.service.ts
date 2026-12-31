@@ -32,6 +32,8 @@ import type {
 } from '../dto/presign-pharmacy-document.dto.js';
 import {
   PHARMACIES_REPOSITORY,
+  type AdminPharmaciesFilter,
+  type AdminPharmaciesResult,
   type AdminPharmacyStats,
   type PendingPharmacySummary,
   type PharmaciesRepository,
@@ -97,6 +99,12 @@ export class PharmaciesService {
 
   async listPendingPharmacies(): Promise<PendingPharmacySummary[]> {
     return this.pharmaciesRepository.findPendingPharmacies();
+  }
+
+  async listAdminPharmacies(
+    filter: AdminPharmaciesFilter,
+  ): Promise<AdminPharmaciesResult> {
+    return this.pharmaciesRepository.findAdminPharmacies(filter);
   }
 
   async getPharmacyDossier(pharmacyId: string): Promise<{

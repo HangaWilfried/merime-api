@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -26,6 +27,10 @@ import {
 } from '../../auth/auth-session.guard.js';
 import { AdminDashboardDto } from '../dto/admin-dashboard.dto.js';
 import { AdminPendingPharmaciesResponseDto } from '../dto/admin-pending-pharmacies.dto.js';
+import {
+  AdminPharmaciesListResponseDto,
+  AdminPharmaciesQueryDto,
+} from '../dto/admin-pharmacies-list.dto.js';
 import {
   AdminPharmacyDossierDto,
   AdminPharmacyStatusResponseDto,
@@ -58,6 +63,17 @@ export class AdminController {
   @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
   listPendingPharmacies(): Promise<AdminPendingPharmaciesResponseDto> {
     return this.adminService.listPendingPharmacies();
+  }
+
+  @Get('pharmacies')
+  @ApiOperation({ summary: 'Lister et filtrer les pharmacies du système' })
+  @ApiOkResponse({ type: AdminPharmaciesListResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Session absente ou expirée' })
+  @ApiForbiddenResponse({ description: 'Accès réservé aux administrateurs' })
+  listAdminPharmacies(
+    @Query() query: AdminPharmaciesQueryDto,
+  ): Promise<AdminPharmaciesListResponseDto> {
+    return this.adminService.listAdminPharmacies(query);
   }
 
   @Get('pharmacies/:id')

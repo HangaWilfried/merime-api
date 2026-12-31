@@ -6,6 +6,10 @@ import type {
 } from '../dto/admin-dashboard.dto.js';
 import type { AdminPendingPharmaciesResponseDto } from '../dto/admin-pending-pharmacies.dto.js';
 import type {
+  AdminPharmaciesListResponseDto,
+  AdminPharmaciesQueryDto,
+} from '../dto/admin-pharmacies-list.dto.js';
+import type {
   AdminPharmacyDossierDto,
   AdminPharmacyStatusResponseDto,
   AdminRejectPharmacyDto,
@@ -66,6 +70,27 @@ export class AdminService {
         status: pharmacy.status,
         createdAt: pharmacy.createdAt.toISOString(),
       })),
+    };
+  }
+
+  async listAdminPharmacies(
+    query: AdminPharmaciesQueryDto,
+  ): Promise<AdminPharmaciesListResponseDto> {
+    const result = await this.pharmaciesService.listAdminPharmacies(query);
+
+    return {
+      total: result.items.length,
+      items: result.items.map((pharmacy) => ({
+        id: pharmacy.id,
+        name: pharmacy.name,
+        city: pharmacy.city,
+        neighborhood: pharmacy.neighborhood,
+        counterPhone: pharmacy.counterPhone,
+        status: pharmacy.status,
+        createdAt: pharmacy.createdAt.toISOString(),
+      })),
+      cities: result.cities,
+      neighborhoods: result.neighborhoods,
     };
   }
 

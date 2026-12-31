@@ -88,6 +88,21 @@ describe('AdminController', () => {
           createdAt: new Date('2026-12-30T19:00:00.000Z'),
         },
       ]),
+      findAdminPharmacies: vi.fn(async () => ({
+        items: [
+          {
+            id: '00000000-0000-4000-8000-000000000011',
+            name: "Pharmacie d'Akwa",
+            city: 'Douala',
+            neighborhood: 'Akwa',
+            counterPhone: '+237699112233',
+            status: PharmacyStatusValue.ACTIVE,
+            createdAt: new Date('2026-12-30T20:00:00.000Z'),
+          },
+        ],
+        cities: ['Douala'],
+        neighborhoods: ['Akwa'],
+      })),
       findPharmacyDossierById: vi.fn(async (id: string) =>
         id === '00000000-0000-4000-8000-000000000011'
           ? {
@@ -284,5 +299,18 @@ describe('AdminController', () => {
       .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
       .send({ reasonCode: PharmacyRejectionReasonValue.OTHER })
       .expect(400);
+  });
+
+  it('lists and filters all system pharmacies for ADMIN users', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/admin/pharmacies')
+      .query({ status: PharmacyStatusValue.ACTIVE, city: 'Douala' })
+      .set('Cookie', `${SESSION_COOKIE}=valid-session-token`)
+      .expect(200);
+
+    expect(response.body.total).toBe(1);
+    expect(response.body.cities).toEqual(['Douala']);
+    expect(response.body.neighborhoods).toEqual(['Akwa']);
+    expect(response.body.items[0]?.name).toBe("Pharmacie d'Akwa");
   });
 });
