@@ -23,6 +23,8 @@ Le backend Merime fournit une API sécurisée pour:
 - REST
 - versionnée sous `/api/v1`
 - documentée avec Swagger/OpenAPI
+- contrat OpenAPI disponible sur `/api/v1/openapi.json` et documentation interactive sur `/api/v1/docs`
+- validée par des DTO `class-validator` et le `ValidationPipe` NestJS
 - paginée
 - stable côté contrats
 - compatible avec les contrats frontend

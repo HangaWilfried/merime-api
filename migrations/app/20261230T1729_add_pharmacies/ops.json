@@ -1,0 +1,1129 @@
+[
+  {
+    "id": "createNativeEnumType.DayOfWeek",
+    "label": "Create enum type \"DayOfWeek\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "DayOfWeek"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"DayOfWeek\"",
+        "sql": "CREATE TYPE \"public\".\"DayOfWeek\" AS ENUM ('MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.PharmacyDocumentStatus",
+    "label": "Create enum type \"PharmacyDocumentStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PharmacyDocumentStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PharmacyDocumentStatus\"",
+        "sql": "CREATE TYPE \"public\".\"PharmacyDocumentStatus\" AS ENUM ('PENDING', 'APPROVED', 'REJECTED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.PharmacyDocumentType",
+    "label": "Create enum type \"PharmacyDocumentType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PharmacyDocumentType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PharmacyDocumentType\"",
+        "sql": "CREATE TYPE \"public\".\"PharmacyDocumentType\" AS ENUM ('EXERCISE_AUTHORIZATION', 'ONPC_ATTESTATION', 'PROFESSIONAL_INSURANCE', 'ONPC_RECEIPT', 'OPENING_CONFORMITY', 'RCCM_NIU')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.PharmacyRole",
+    "label": "Create enum type \"PharmacyRole\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PharmacyRole"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PharmacyRole\"",
+        "sql": "CREATE TYPE \"public\".\"PharmacyRole\" AS ENUM ('OWNER', 'PHARMACIST', 'STAFF')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.PharmacyStatus",
+    "label": "Create enum type \"PharmacyStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PharmacyStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PharmacyStatus\"",
+        "sql": "CREATE TYPE \"public\".\"PharmacyStatus\" AS ENUM ('PENDING_VERIFICATION', 'ACTION_REQUIRED', 'ACTIVE', 'REJECTED', 'SUSPENDED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ScheduleType",
+    "label": "Create enum type \"ScheduleType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ScheduleType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ScheduleType\"",
+        "sql": "CREATE TYPE \"public\".\"ScheduleType\" AS ENUM ('REGULAR', 'GUARD')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.audit_logs",
+    "label": "Create table \"audit_logs\"",
+    "summary": "Creates table \"audit_logs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "audit_logs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"audit_logs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audit_logs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"audit_logs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"audit_logs\"",
+        "sql": "CREATE TABLE \"public\".\"audit_logs\" (\n  \"action\" text NOT NULL,\n  \"actorId\" uuid,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"entityId\" uuid NOT NULL,\n  \"entityType\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"metadata\" jsonb,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"audit_logs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"audit_logs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"audit_logs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.pharmacies",
+    "label": "Create table \"pharmacies\"",
+    "summary": "Creates table \"pharmacies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "pharmacies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"pharmacies\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacies\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"pharmacies\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"pharmacies\"",
+        "sql": "CREATE TABLE \"public\".\"pharmacies\" (\n  \"city\" text NOT NULL,\n  \"counterPhone\" text NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"landmark\" text NOT NULL,\n  \"latitude\" float8,\n  \"longitude\" float8,\n  \"name\" text NOT NULL,\n  \"neighborhood\" text NOT NULL,\n  \"onpcNumber\" text NOT NULL,\n  \"pharmacistName\" text NOT NULL,\n  \"status\" \"PharmacyStatus\" DEFAULT 'PENDING_VERIFICATION'::\"PharmacyStatus\" NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"pharmacies\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacies\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"pharmacies\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.pharmacy_documents",
+    "label": "Create table \"pharmacy_documents\"",
+    "summary": "Creates table \"pharmacy_documents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "pharmacy_documents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"pharmacy_documents\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_documents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"pharmacy_documents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"pharmacy_documents\"",
+        "sql": "CREATE TABLE \"public\".\"pharmacy_documents\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"fileName\" text NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"mimeType\" text NOT NULL,\n  \"pharmacyId\" uuid NOT NULL,\n  \"sizeBytes\" int4 NOT NULL,\n  \"status\" \"PharmacyDocumentStatus\" DEFAULT 'PENDING'::\"PharmacyDocumentStatus\" NOT NULL,\n  \"storageKey\" text NOT NULL,\n  \"type\" \"PharmacyDocumentType\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"pharmacy_documents\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_documents\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"pharmacy_documents\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.pharmacy_members",
+    "label": "Create table \"pharmacy_members\"",
+    "summary": "Creates table \"pharmacy_members\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "pharmacy_members"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"pharmacy_members\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_members\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"pharmacy_members\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"pharmacy_members\"",
+        "sql": "CREATE TABLE \"public\".\"pharmacy_members\" (\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"pharmacyId\" uuid NOT NULL,\n  \"role\" \"PharmacyRole\" NOT NULL,\n  \"userId\" uuid NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"pharmacy_members\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_members\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"pharmacy_members\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.pharmacy_schedules",
+    "label": "Create table \"pharmacy_schedules\"",
+    "summary": "Creates table \"pharmacy_schedules\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "pharmacy_schedules"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"pharmacy_schedules\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_schedules\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"pharmacy_schedules\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"pharmacy_schedules\"",
+        "sql": "CREATE TABLE \"public\".\"pharmacy_schedules\" (\n  \"closeTime\" text NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"dayOfWeek\" \"DayOfWeek\" NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"openTime\" text NOT NULL,\n  \"pharmacyId\" uuid NOT NULL,\n  \"type\" \"ScheduleType\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"pharmacy_schedules\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_schedules\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"pharmacy_schedules\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.audit_logs.audit_logs_actorId_idx",
+    "label": "Create index \"audit_logs_actorId_idx\" on \"audit_logs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audit_logs_actorId_idx",
+        "table": "audit_logs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audit_logs_actorId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audit_logs_actorId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audit_logs_actorId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audit_logs_actorId_idx\"",
+        "sql": "CREATE INDEX \"audit_logs_actorId_idx\" ON \"public\".\"audit_logs\" (\"actorId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audit_logs_actorId_idx\" exists on \"audit_logs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audit_logs_actorId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audit_logs\"",
+          "btree",
+          "[\"actorId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.audit_logs.audit_logs_entityType_entityId_idx",
+    "label": "Create index \"audit_logs_entityType_entityId_idx\" on \"audit_logs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audit_logs_entityType_entityId_idx",
+        "table": "audit_logs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audit_logs_entityType_entityId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audit_logs_entityType_entityId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audit_logs_entityType_entityId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audit_logs_entityType_entityId_idx\"",
+        "sql": "CREATE INDEX \"audit_logs_entityType_entityId_idx\" ON \"public\".\"audit_logs\" (\"entityType\", \"entityId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audit_logs_entityType_entityId_idx\" exists on \"audit_logs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audit_logs_entityType_entityId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audit_logs\"",
+          "btree",
+          "[\"entityType\",\"entityId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pharmacies.pharmacies_city_neighborhood_idx",
+    "label": "Create index \"pharmacies_city_neighborhood_idx\" on \"pharmacies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pharmacies_city_neighborhood_idx",
+        "table": "pharmacies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pharmacies_city_neighborhood_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacies_city_neighborhood_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pharmacies_city_neighborhood_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pharmacies_city_neighborhood_idx\"",
+        "sql": "CREATE INDEX \"pharmacies_city_neighborhood_idx\" ON \"public\".\"pharmacies\" (\"city\", \"neighborhood\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pharmacies_city_neighborhood_idx\" exists on \"pharmacies\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacies_city_neighborhood_idx\"",
+          "i",
+          "I",
+          "\"public\".\"pharmacies\"",
+          "btree",
+          "[\"city\",\"neighborhood\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pharmacies.pharmacies_onpcNumber_key",
+    "label": "Create index \"pharmacies_onpcNumber_key\" on \"pharmacies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pharmacies_onpcNumber_key",
+        "table": "pharmacies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pharmacies_onpcNumber_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacies_onpcNumber_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pharmacies_onpcNumber_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pharmacies_onpcNumber_key\"",
+        "sql": "CREATE UNIQUE INDEX \"pharmacies_onpcNumber_key\" ON \"public\".\"pharmacies\" (\"onpcNumber\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pharmacies_onpcNumber_key\" exists on \"pharmacies\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacies_onpcNumber_key\"",
+          "i",
+          "I",
+          "\"public\".\"pharmacies\"",
+          "btree",
+          "[\"onpcNumber\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pharmacies.pharmacies_status_idx",
+    "label": "Create index \"pharmacies_status_idx\" on \"pharmacies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pharmacies_status_idx",
+        "table": "pharmacies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pharmacies_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacies_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pharmacies_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pharmacies_status_idx\"",
+        "sql": "CREATE INDEX \"pharmacies_status_idx\" ON \"public\".\"pharmacies\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pharmacies_status_idx\" exists on \"pharmacies\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacies_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"pharmacies\"",
+          "btree",
+          "[\"status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pharmacy_documents.pharmacy_documents_pharmacyId_idx",
+    "label": "Create index \"pharmacy_documents_pharmacyId_idx\" on \"pharmacy_documents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pharmacy_documents_pharmacyId_idx",
+        "table": "pharmacy_documents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pharmacy_documents_pharmacyId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_documents_pharmacyId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pharmacy_documents_pharmacyId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pharmacy_documents_pharmacyId_idx\"",
+        "sql": "CREATE INDEX \"pharmacy_documents_pharmacyId_idx\" ON \"public\".\"pharmacy_documents\" (\"pharmacyId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pharmacy_documents_pharmacyId_idx\" exists on \"pharmacy_documents\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_documents_pharmacyId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"pharmacy_documents\"",
+          "btree",
+          "[\"pharmacyId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pharmacy_documents.pharmacy_documents_pharmacyId_type_key",
+    "label": "Create index \"pharmacy_documents_pharmacyId_type_key\" on \"pharmacy_documents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pharmacy_documents_pharmacyId_type_key",
+        "table": "pharmacy_documents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pharmacy_documents_pharmacyId_type_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_documents_pharmacyId_type_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pharmacy_documents_pharmacyId_type_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pharmacy_documents_pharmacyId_type_key\"",
+        "sql": "CREATE UNIQUE INDEX \"pharmacy_documents_pharmacyId_type_key\" ON \"public\".\"pharmacy_documents\" (\"pharmacyId\", \"type\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pharmacy_documents_pharmacyId_type_key\" exists on \"pharmacy_documents\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_documents_pharmacyId_type_key\"",
+          "i",
+          "I",
+          "\"public\".\"pharmacy_documents\"",
+          "btree",
+          "[\"pharmacyId\",\"type\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pharmacy_members.pharmacy_members_pharmacyId_userId_key",
+    "label": "Create index \"pharmacy_members_pharmacyId_userId_key\" on \"pharmacy_members\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pharmacy_members_pharmacyId_userId_key",
+        "table": "pharmacy_members"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pharmacy_members_pharmacyId_userId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_members_pharmacyId_userId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pharmacy_members_pharmacyId_userId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pharmacy_members_pharmacyId_userId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"pharmacy_members_pharmacyId_userId_key\" ON \"public\".\"pharmacy_members\" (\"pharmacyId\", \"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pharmacy_members_pharmacyId_userId_key\" exists on \"pharmacy_members\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_members_pharmacyId_userId_key\"",
+          "i",
+          "I",
+          "\"public\".\"pharmacy_members\"",
+          "btree",
+          "[\"pharmacyId\",\"userId\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pharmacy_members.pharmacy_members_userId_idx",
+    "label": "Create index \"pharmacy_members_userId_idx\" on \"pharmacy_members\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pharmacy_members_userId_idx",
+        "table": "pharmacy_members"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pharmacy_members_userId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_members_userId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pharmacy_members_userId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pharmacy_members_userId_idx\"",
+        "sql": "CREATE INDEX \"pharmacy_members_userId_idx\" ON \"public\".\"pharmacy_members\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pharmacy_members_userId_idx\" exists on \"pharmacy_members\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_members_userId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"pharmacy_members\"",
+          "btree",
+          "[\"userId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pharmacy_schedules.pharmacy_schedules_pharmacyId_type_idx",
+    "label": "Create index \"pharmacy_schedules_pharmacyId_type_idx\" on \"pharmacy_schedules\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pharmacy_schedules_pharmacyId_type_idx",
+        "table": "pharmacy_schedules"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pharmacy_schedules_pharmacyId_type_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_schedules_pharmacyId_type_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pharmacy_schedules_pharmacyId_type_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pharmacy_schedules_pharmacyId_type_idx\"",
+        "sql": "CREATE INDEX \"pharmacy_schedules_pharmacyId_type_idx\" ON \"public\".\"pharmacy_schedules\" (\"pharmacyId\", \"type\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pharmacy_schedules_pharmacyId_type_idx\" exists on \"pharmacy_schedules\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pharmacy_schedules_pharmacyId_type_idx\"",
+          "i",
+          "I",
+          "\"public\".\"pharmacy_schedules\"",
+          "btree",
+          "[\"pharmacyId\",\"type\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.audit_logs.audit_logs_actorId_fkey",
+    "label": "Add foreign key \"audit_logs_actorId_fkey\" on \"audit_logs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "audit_logs_actorId_fkey",
+        "table": "audit_logs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"audit_logs_actorId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "audit_logs_actorId_fkey",
+          "public",
+          "\"public\".\"audit_logs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"audit_logs_actorId_fkey\" on \"audit_logs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"audit_logs_actorId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"audit_logs\"\nADD CONSTRAINT \"audit_logs_actorId_fkey\"\nFOREIGN KEY (\"actorId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"audit_logs_actorId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "audit_logs_actorId_fkey",
+          "public",
+          "\"public\".\"audit_logs\"",
+          "f",
+          "[\"actorId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.pharmacy_documents.pharmacy_documents_pharmacyId_fkey",
+    "label": "Add foreign key \"pharmacy_documents_pharmacyId_fkey\" on \"pharmacy_documents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "pharmacy_documents_pharmacyId_fkey",
+        "table": "pharmacy_documents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"pharmacy_documents_pharmacyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pharmacy_documents_pharmacyId_fkey",
+          "public",
+          "\"public\".\"pharmacy_documents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"pharmacy_documents_pharmacyId_fkey\" on \"pharmacy_documents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"pharmacy_documents_pharmacyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"pharmacy_documents\"\nADD CONSTRAINT \"pharmacy_documents_pharmacyId_fkey\"\nFOREIGN KEY (\"pharmacyId\")\nREFERENCES \"public\".\"pharmacies\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"pharmacy_documents_pharmacyId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "pharmacy_documents_pharmacyId_fkey",
+          "public",
+          "\"public\".\"pharmacy_documents\"",
+          "f",
+          "[\"pharmacyId\"]",
+          "\"public\".\"pharmacies\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.pharmacy_members.pharmacy_members_pharmacyId_fkey",
+    "label": "Add foreign key \"pharmacy_members_pharmacyId_fkey\" on \"pharmacy_members\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "pharmacy_members_pharmacyId_fkey",
+        "table": "pharmacy_members"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"pharmacy_members_pharmacyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pharmacy_members_pharmacyId_fkey",
+          "public",
+          "\"public\".\"pharmacy_members\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"pharmacy_members_pharmacyId_fkey\" on \"pharmacy_members\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"pharmacy_members_pharmacyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"pharmacy_members\"\nADD CONSTRAINT \"pharmacy_members_pharmacyId_fkey\"\nFOREIGN KEY (\"pharmacyId\")\nREFERENCES \"public\".\"pharmacies\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"pharmacy_members_pharmacyId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "pharmacy_members_pharmacyId_fkey",
+          "public",
+          "\"public\".\"pharmacy_members\"",
+          "f",
+          "[\"pharmacyId\"]",
+          "\"public\".\"pharmacies\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.pharmacy_members.pharmacy_members_userId_fkey",
+    "label": "Add foreign key \"pharmacy_members_userId_fkey\" on \"pharmacy_members\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "pharmacy_members_userId_fkey",
+        "table": "pharmacy_members"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"pharmacy_members_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pharmacy_members_userId_fkey",
+          "public",
+          "\"public\".\"pharmacy_members\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"pharmacy_members_userId_fkey\" on \"pharmacy_members\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"pharmacy_members_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"pharmacy_members\"\nADD CONSTRAINT \"pharmacy_members_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"pharmacy_members_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "pharmacy_members_userId_fkey",
+          "public",
+          "\"public\".\"pharmacy_members\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.pharmacy_schedules.pharmacy_schedules_pharmacyId_fkey",
+    "label": "Add foreign key \"pharmacy_schedules_pharmacyId_fkey\" on \"pharmacy_schedules\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "pharmacy_schedules_pharmacyId_fkey",
+        "table": "pharmacy_schedules"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"pharmacy_schedules_pharmacyId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "pharmacy_schedules_pharmacyId_fkey",
+          "public",
+          "\"public\".\"pharmacy_schedules\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"pharmacy_schedules_pharmacyId_fkey\" on \"pharmacy_schedules\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"pharmacy_schedules_pharmacyId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"pharmacy_schedules\"\nADD CONSTRAINT \"pharmacy_schedules_pharmacyId_fkey\"\nFOREIGN KEY (\"pharmacyId\")\nREFERENCES \"public\".\"pharmacies\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"pharmacy_schedules_pharmacyId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "pharmacy_schedules_pharmacyId_fkey",
+          "public",
+          "\"public\".\"pharmacy_schedules\"",
+          "f",
+          "[\"pharmacyId\"]",
+          "\"public\".\"pharmacies\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -1,0 +1,93 @@
+[
+  {
+    "id": "createNativeEnumType.PlatformRole",
+    "label": "Create enum type \"PlatformRole\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PlatformRole"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PlatformRole\"",
+        "sql": "CREATE TYPE \"public\".\"PlatformRole\" AS ENUM ('USER', 'ADMIN')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "column.public.users.platformRole",
+    "label": "Add column \"platformRole\" to \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "platformRole",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"platformRole\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "platformRole"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"platformRole\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"platformRole\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ADD COLUMN \"platformRole\" \"PlatformRole\" DEFAULT 'USER'::\"PlatformRole\" NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"platformRole\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "platformRole"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"platformRole\" on \"users\""
+        }
+      },
+      {
+        "description": "verify column \"platformRole\" has type \"PlatformRole\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" WHERE (\"a\".\"attrelid\" = to_regclass($1) AND \"a\".\"attname\" = $2 AND \"a\".\"atttypid\" = to_regtype($3) AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "\"public\".\"users\"",
+          "platformRole",
+          "\"PlatformRole\""
+        ]
+      },
+      {
+        "description": "verify column \"platformRole\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "platformRole",
+          "NO"
+        ]
+      }
+    ]
+  }
+]
